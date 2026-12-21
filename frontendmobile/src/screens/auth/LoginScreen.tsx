@@ -63,9 +63,9 @@ export function LoginScreen({ navigation }: Props) {
             <View style={styles.topRow}>
               <View style={styles.brandRow}>
                 <View style={[styles.logoBox, { backgroundColor: colors.accent }]}>
-                  <Text style={[styles.logoText, { color: colors.accentFg }]}>AW</Text>
+                  <Text style={[styles.logoText, { color: colors.accentFg }]}>PO</Text>
                 </View>
-                <Text style={[styles.brandName, { color: colors.ink }]}>AWURAWURUN</Text>
+                <Text style={[styles.brandName, { color: colors.ink }]}>playon-app dev</Text>
               </View>
               <Pressable
                 onPress={toggleTheme}

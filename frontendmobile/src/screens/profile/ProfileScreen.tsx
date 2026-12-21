@@ -47,7 +47,7 @@ export function ProfileScreen() {
             <View style={styles.headerRow}>
               <View style={[styles.avatar, { backgroundColor: colors.accent }]}>
                 <Text style={[styles.avatarText, { color: colors.accentFg }]}>
-                  {(user?.name || 'AW').slice(0, 2).toUpperCase()}
+                  {(user?.name || 'PO').slice(0, 2).toUpperCase()}
                 </Text>
               </View>
               <View style={{ flex: 1 }}>

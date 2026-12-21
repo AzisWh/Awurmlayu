@@ -55,7 +55,7 @@ export function RegisterScreen({ navigation }: Props) {
         >
           <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
             <View style={{ gap: 6 }}>
-              <Text style={[styles.eyebrow, { color: colors.voltSoftInk }]}>JOIN AWURAWURUN</Text>
+              <Text style={[styles.eyebrow, { color: colors.voltSoftInk }]}>JOIN PLAYON-APP DEV</Text>
               <Text style={[styles.title, { color: colors.ink }]}>Create runner account</Text>
               <Text style={[styles.subtitle, { color: colors.inkMuted }]}>
                 Record GPS runs, RSVP for race events, and compete on club leaderboards.

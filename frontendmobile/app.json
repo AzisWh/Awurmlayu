@@ -1,23 +1,23 @@
 {
   "expo": {
-    "name": "Awurawurun",
-    "slug": "awurawurun-mobile",
+    "name": "playon-app dev",
+    "slug": "playon-app-dev",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.awurawurun.mobile",
+      "bundleIdentifier": "com.playon.dev",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Awurawurun uses your location while you record a run to calculate distance, pace, and draw your route on the map.",
+        "NSLocationWhenInUseUsageDescription": "playon-app dev uses your location while you record a run to calculate distance, pace, and draw your route on the map.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         }
       }
     },
     "android": {
-      "package": "com.awurawurun.mobile",
+      "package": "com.playon.dev",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"

@@ -116,7 +116,7 @@ export function RecordRunScreen() {
       });
       setSaveModalOpen(false);
       recorder.discard();
-      Alert.alert('Run saved', 'Your GPS run and route have been synced to Awurawurun.');
+      Alert.alert('Run saved', 'Your GPS run and route have been synced to playon-app dev.');
     } catch (err) {
       Alert.alert(
         'Could not save run',

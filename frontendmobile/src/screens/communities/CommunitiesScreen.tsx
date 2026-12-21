@@ -46,7 +46,7 @@ export function CommunitiesScreen({ navigation }: Props) {
             <View style={styles.headerBlock}>
               <View style={styles.brandRow}>
                 <View style={[styles.logoPill, { backgroundColor: colors.accent }]}>
-                  <Text style={[styles.logoText, { color: colors.accentFg }]}>AW</Text>
+                  <Text style={[styles.logoText, { color: colors.accentFg }]}>PO</Text>
                 </View>
                 <Text style={[styles.eyebrow, { color: colors.accentSoftInk }]}>
                   READY TO RUN · {(user?.name || 'RUNNER').toUpperCase()}
