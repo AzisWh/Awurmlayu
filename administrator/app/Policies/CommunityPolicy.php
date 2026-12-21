@@ -8,10 +8,22 @@ use App\Models\User;
 
 class CommunityPolicy
 {
+    public function before(User $user, string $ability): ?bool
+    {
+        return $user->isSuperAdmin() ? true : null;
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->communityMemberships()
             ->whereIn('role', [CommunityRole::Owner->value, CommunityRole::Admin->value])
+            ->exists();
+    }
+
+    public function create(User $user): bool
+    {
+        return $user->communityMemberships()
+            ->where('role', CommunityRole::Owner->value)
             ->exists();
     }
 
@@ -36,6 +48,11 @@ class CommunityPolicy
     }
 
     public function update(User $user, Community $community): bool
+    {
+        return $user->communityRole($community) === CommunityRole::Owner;
+    }
+
+    public function archive(User $user, Community $community): bool
     {
         return $user->communityRole($community) === CommunityRole::Owner;
     }

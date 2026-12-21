@@ -59,6 +59,31 @@ class Event extends Model
             ->where('ends_at', '>', now('UTC'));
     }
 
+    public function canBeEdited(): bool
+    {
+        return in_array($this->status ?? EventStatus::Draft, [EventStatus::Draft, EventStatus::Published], true);
+    }
+
+    public function canBePublished(): bool
+    {
+        return ($this->status ?? EventStatus::Draft) === EventStatus::Draft;
+    }
+
+    public function canBeCancelled(): bool
+    {
+        return $this->status === EventStatus::Published;
+    }
+
+    public function canBeCompleted(): bool
+    {
+        return $this->status === EventStatus::Published;
+    }
+
+    public function canBeDeleted(): bool
+    {
+        return ($this->status ?? EventStatus::Draft) === EventStatus::Draft;
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {

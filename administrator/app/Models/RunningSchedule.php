@@ -51,6 +51,28 @@ class RunningSchedule extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function canBeEdited(): bool
+    {
+        return ($this->status ?? RunningScheduleStatus::Scheduled) === RunningScheduleStatus::Scheduled;
+    }
+
+    public function canBeCancelled(): bool
+    {
+        return ($this->status ?? RunningScheduleStatus::Scheduled) === RunningScheduleStatus::Scheduled;
+    }
+
+    public function canBeCompleted(): bool
+    {
+        return ($this->status ?? RunningScheduleStatus::Scheduled) === RunningScheduleStatus::Scheduled;
+    }
+
+    public function canBeDeleted(): bool
+    {
+        return $this->recurring_schedule_id === null
+            && ($this->status ?? RunningScheduleStatus::Scheduled) === RunningScheduleStatus::Scheduled
+            && $this->starts_at->isFuture();
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {

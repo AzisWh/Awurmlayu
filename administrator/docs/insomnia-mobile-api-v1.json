@@ -1,0 +1,352 @@
+{
+    "_type": "export",
+    "__export_format": 4,
+    "__export_date": "2026-12-17T09:57:00.000Z",
+    "__export_source": "awurawurun.mobile-api.v1",
+    "resources": [
+        {
+            "_id": "wrk_awurawurun_v1",
+            "_type": "workspace",
+            "parentId": null,
+            "name": "Awurawurun Mobile API v1",
+            "description": "Implemented /api/v1 mobile REST endpoints (Auth, Communities, Running Schedules, Recurring Schedules, and Negative/Authorization checks). Event mobile API endpoints are not implemented yet.",
+            "scope": "collection"
+        },
+        {
+            "_id": "env_awurawurun_base",
+            "_type": "environment",
+            "parentId": "wrk_awurawurun_v1",
+            "name": "Base Environment",
+            "data": {
+                "base_url": "http://localhost:8000/api/v1",
+                "token": "",
+                "community_id": "1",
+                "other_community_id": "",
+                "schedule_id": "",
+                "recurring_schedule_id": ""
+            },
+            "isPrivate": false
+        },
+        {
+            "_id": "fld_auth",
+            "_type": "request_group",
+            "parentId": "wrk_awurawurun_v1",
+            "name": "01. Auth",
+            "description": "Sanctum mobile authentication: login, current profile (/me), and logout.",
+            "metaSortKey": -500
+        },
+        {
+            "_id": "fld_communities",
+            "_type": "request_group",
+            "parentId": "wrk_awurawurun_v1",
+            "name": "02. Communities",
+            "description": "Read-only community discovery endpoints for active communities.",
+            "metaSortKey": -400
+        },
+        {
+            "_id": "fld_running_schedules",
+            "_type": "request_group",
+            "parentId": "wrk_awurawurun_v1",
+            "name": "03. Running Schedules",
+            "description": "Read-only running schedule retrieval scoped to a community.",
+            "metaSortKey": -300
+        },
+        {
+            "_id": "fld_recurring_schedules",
+            "_type": "request_group",
+            "parentId": "wrk_awurawurun_v1",
+            "name": "04. Recurring Schedules",
+            "description": "Read-only recurring schedule template retrieval scoped to a community.",
+            "metaSortKey": -200
+        },
+        {
+            "_id": "fld_negative_tests",
+            "_type": "request_group",
+            "parentId": "wrk_awurawurun_v1",
+            "name": "05. Negative & Authorization Tests",
+            "description": "Expected 401, 403, 405, and 422 JSON error envelope checks.",
+            "metaSortKey": -100
+        },
+        {
+            "_id": "req_auth_login_owner",
+            "_type": "request",
+            "parentId": "fld_auth",
+            "name": "Login (Owner)",
+            "description": "Issues a Sanctum bearer token for Demo Owner. Copy data.token into Base Environment token.",
+            "method": "POST",
+            "url": "{{ _.base_url }}/auth/login",
+            "headers": [
+                { "name": "Accept", "value": "application/json" },
+                { "name": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+                "mimeType": "application/json",
+                "text": "{\n  \"email\": \"owner@awurawurun.test\",\n  \"password\": \"OwnerPassword123!\",\n  \"device_name\": \"Insomnia Local Test\"\n}"
+            },
+            "authentication": {},
+            "metaSortKey": -500
+        },
+        {
+            "_id": "req_auth_login_admin",
+            "_type": "request",
+            "parentId": "fld_auth",
+            "name": "Login (Admin)",
+            "description": "Issues a Sanctum bearer token for Demo Admin.",
+            "method": "POST",
+            "url": "{{ _.base_url }}/auth/login",
+            "headers": [
+                { "name": "Accept", "value": "application/json" },
+                { "name": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+                "mimeType": "application/json",
+                "text": "{\n  \"email\": \"admin@awurawurun.test\",\n  \"password\": \"AdminPassword123!\",\n  \"device_name\": \"Insomnia Admin Test\"\n}"
+            },
+            "authentication": {},
+            "metaSortKey": -400
+        },
+        {
+            "_id": "req_auth_login_member",
+            "_type": "request",
+            "parentId": "fld_auth",
+            "name": "Login (Member)",
+            "description": "Issues a Sanctum bearer token for Demo Member (see test.md section G.6 if password needs to be set via Tinker).",
+            "method": "POST",
+            "url": "{{ _.base_url }}/auth/login",
+            "headers": [
+                { "name": "Accept", "value": "application/json" },
+                { "name": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+                "mimeType": "application/json",
+                "text": "{\n  \"email\": \"member@awurawurun.test\",\n  \"password\": \"MemberPassword123!\",\n  \"device_name\": \"Insomnia Member Test\"\n}"
+            },
+            "authentication": {},
+            "metaSortKey": -300
+        },
+        {
+            "_id": "req_auth_me",
+            "_type": "request",
+            "parentId": "fld_auth",
+            "name": "Get Current User (/me)",
+            "description": "Returns safe user profile and active community_memberships context. Also re-run after Logout to confirm 401 revocation.",
+            "method": "GET",
+            "url": "{{ _.base_url }}/me",
+            "headers": [{ "name": "Accept", "value": "application/json" }],
+            "authentication": {
+                "type": "bearer",
+                "token": "{{ _.token }}"
+            },
+            "metaSortKey": -200
+        },
+        {
+            "_id": "req_auth_logout",
+            "_type": "request",
+            "parentId": "fld_auth",
+            "name": "Logout (Revoke Current Token)",
+            "description": "Revokes only the current Sanctum bearer token. Re-running /me with the same token should return 401.",
+            "method": "POST",
+            "url": "{{ _.base_url }}/auth/logout",
+            "headers": [{ "name": "Accept", "value": "application/json" }],
+            "authentication": {
+                "type": "bearer",
+                "token": "{{ _.token }}"
+            },
+            "metaSortKey": -100
+        },
+        {
+            "_id": "req_communities_index",
+            "_type": "request",
+            "parentId": "fld_communities",
+            "name": "List My Communities",
+            "description": "Returns paginated active communities belonging to the authenticated user (or all active communities for Super Admin). Copy data[0].id into community_id.",
+            "method": "GET",
+            "url": "{{ _.base_url }}/communities",
+            "headers": [{ "name": "Accept", "value": "application/json" }],
+            "parameters": [
+                { "name": "search", "value": "", "disabled": true },
+                { "name": "page", "value": "1", "disabled": true },
+                { "name": "per_page", "value": "15", "disabled": true }
+            ],
+            "authentication": {
+                "type": "bearer",
+                "token": "{{ _.token }}"
+            },
+            "metaSortKey": -200
+        },
+        {
+            "_id": "req_communities_show",
+            "_type": "request",
+            "parentId": "fld_communities",
+            "name": "Get Community Detail",
+            "description": "Returns active community details and the user's membership role/joined_at. Returns 403 for unrelated communities and 404 for archived/missing communities.",
+            "method": "GET",
+            "url": "{{ _.base_url }}/communities/{{ _.community_id }}",
+            "headers": [{ "name": "Accept", "value": "application/json" }],
+            "authentication": {
+                "type": "bearer",
+                "token": "{{ _.token }}"
+            },
+            "metaSortKey": -100
+        },
+        {
+            "_id": "req_schedules_index",
+            "_type": "request",
+            "parentId": "fld_running_schedules",
+            "name": "List Community Running Schedules",
+            "description": "Returns paginated running schedules (20 per page) for community_id. Copy data[0].id into schedule_id.",
+            "method": "GET",
+            "url": "{{ _.base_url }}/communities/{{ _.community_id }}/schedules",
+            "headers": [{ "name": "Accept", "value": "application/json" }],
+            "parameters": [
+                { "name": "from", "value": "2026-12-01", "disabled": true },
+                { "name": "to", "value": "2027-01-31", "disabled": true },
+                { "name": "status", "value": "scheduled", "disabled": true },
+                { "name": "period", "value": "upcoming", "disabled": true },
+                { "name": "search", "value": "", "disabled": true },
+                { "name": "page", "value": "1", "disabled": true }
+            ],
+            "authentication": {
+                "type": "bearer",
+                "token": "{{ _.token }}"
+            },
+            "metaSortKey": -200
+        },
+        {
+            "_id": "req_schedules_show",
+            "_type": "request",
+            "parentId": "fld_running_schedules",
+            "name": "Get Running Schedule Detail",
+            "description": "Returns a single running schedule belonging to community_id. Mismatched community/schedule ID returns 404.",
+            "method": "GET",
+            "url": "{{ _.base_url }}/communities/{{ _.community_id }}/schedules/{{ _.schedule_id }}",
+            "headers": [{ "name": "Accept", "value": "application/json" }],
+            "authentication": {
+                "type": "bearer",
+                "token": "{{ _.token }}"
+            },
+            "metaSortKey": -100
+        },
+        {
+            "_id": "req_recurring_index",
+            "_type": "request",
+            "parentId": "fld_recurring_schedules",
+            "name": "List Community Recurring Schedules",
+            "description": "Returns paginated recurring templates (20 per page). Members see active templates only; Owner/Admin/Super Admin can filter active=0 or active=1. Copy data[0].id into recurring_schedule_id.",
+            "method": "GET",
+            "url": "{{ _.base_url }}/communities/{{ _.community_id }}/recurring-schedules",
+            "headers": [{ "name": "Accept", "value": "application/json" }],
+            "parameters": [
+                { "name": "active", "value": "1", "disabled": true },
+                { "name": "search", "value": "", "disabled": true },
+                { "name": "page", "value": "1", "disabled": true }
+            ],
+            "authentication": {
+                "type": "bearer",
+                "token": "{{ _.token }}"
+            },
+            "metaSortKey": -200
+        },
+        {
+            "_id": "req_recurring_show",
+            "_type": "request",
+            "parentId": "fld_recurring_schedules",
+            "name": "Get Recurring Schedule Detail",
+            "description": "Returns a single recurring template belonging to community_id. Inactive templates return 404 for Members.",
+            "method": "GET",
+            "url": "{{ _.base_url }}/communities/{{ _.community_id }}/recurring-schedules/{{ _.recurring_schedule_id }}",
+            "headers": [{ "name": "Accept", "value": "application/json" }],
+            "authentication": {
+                "type": "bearer",
+                "token": "{{ _.token }}"
+            },
+            "metaSortKey": -100
+        },
+        {
+            "_id": "req_neg_unauth",
+            "_type": "request",
+            "parentId": "fld_negative_tests",
+            "name": "Unauthenticated Request (Expect 401)",
+            "description": "Sends GET /communities without a bearer token. Expects 401 Unauthenticated JSON envelope.",
+            "method": "GET",
+            "url": "{{ _.base_url }}/communities",
+            "headers": [{ "name": "Accept", "value": "application/json" }],
+            "authentication": {},
+            "metaSortKey": -500
+        },
+        {
+            "_id": "req_neg_bad_login",
+            "_type": "request",
+            "parentId": "fld_negative_tests",
+            "name": "Invalid Credentials (Expect 401)",
+            "description": "Tests invalid password handling. Sending 6 times within 1 minute triggers 429 rate limiting.",
+            "method": "POST",
+            "url": "{{ _.base_url }}/auth/login",
+            "headers": [
+                { "name": "Accept", "value": "application/json" },
+                { "name": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+                "mimeType": "application/json",
+                "text": "{\n  \"email\": \"owner@awurawurun.test\",\n  \"password\": \"WrongPassword!\",\n  \"device_name\": \"Insomnia Negative Test\"\n}"
+            },
+            "authentication": {},
+            "metaSortKey": -400
+        },
+        {
+            "_id": "req_neg_foreign_community",
+            "_type": "request",
+            "parentId": "fld_negative_tests",
+            "name": "Foreign Community Access (Expect 403)",
+            "description": "Set other_community_id in Base Environment to a community your token user does not belong to. Expects 403 Forbidden.",
+            "method": "GET",
+            "url": "{{ _.base_url }}/communities/{{ _.other_community_id }}",
+            "headers": [{ "name": "Accept", "value": "application/json" }],
+            "authentication": {
+                "type": "bearer",
+                "token": "{{ _.token }}"
+            },
+            "metaSortKey": -300
+        },
+        {
+            "_id": "req_neg_invalid_pagination",
+            "_type": "request",
+            "parentId": "fld_negative_tests",
+            "name": "Invalid per_page=51 (Expect 422)",
+            "description": "Tests query validation bounds (max per_page is 50). Expects 422 Validation failed.",
+            "method": "GET",
+            "url": "{{ _.base_url }}/communities",
+            "headers": [{ "name": "Accept", "value": "application/json" }],
+            "parameters": [
+                { "name": "per_page", "value": "51", "disabled": false }
+            ],
+            "authentication": {
+                "type": "bearer",
+                "token": "{{ _.token }}"
+            },
+            "metaSortKey": -200
+        },
+        {
+            "_id": "req_neg_method_not_allowed",
+            "_type": "request",
+            "parentId": "fld_negative_tests",
+            "name": "Unsupported Write POST /communities (Expect 405)",
+            "description": "Verifies mobile community/schedule APIs are read-only. Expects 405 Method not allowed.",
+            "method": "POST",
+            "url": "{{ _.base_url }}/communities",
+            "headers": [
+                { "name": "Accept", "value": "application/json" },
+                { "name": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+                "mimeType": "application/json",
+                "text": "{\n  \"name\": \"Should Not Be Allowed\"\n}"
+            },
+            "authentication": {
+                "type": "bearer",
+                "token": "{{ _.token }}"
+            },
+            "metaSortKey": -100
+        }
+    ]
+}

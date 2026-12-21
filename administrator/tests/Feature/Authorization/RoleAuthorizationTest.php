@@ -221,6 +221,24 @@ class RoleAuthorizationTest extends TestCase
         $this->assertSame('River Runners', $community->name);
     }
 
+    public function test_super_admin_retains_community_authority_without_global_gate_bypass(): void
+    {
+        $superAdmin = User::factory()->create();
+        $superAdmin->forceFill(['is_super_admin' => true])->save();
+        $community = Community::query()->create(['name' => 'River Runners']);
+
+        Gate::define('non-community-restricted-ability', fn (User $user): bool => false);
+
+        $this->assertTrue(Gate::forUser($superAdmin)->allows('access-dashboard'));
+        $this->assertTrue(Gate::forUser($superAdmin)->allows('view', $community));
+        $this->assertTrue(Gate::forUser($superAdmin)->allows('viewMobile', $community));
+        $this->assertTrue(Gate::forUser($superAdmin)->allows('manageMembers', $community));
+        $this->assertTrue(Gate::forUser($superAdmin)->allows('manageOwners', $community));
+        $this->assertTrue(Gate::forUser($superAdmin)->allows('update', $community));
+        $this->assertTrue(Gate::forUser($superAdmin)->allows('delete', $community));
+        $this->assertFalse(Gate::forUser($superAdmin)->allows('non-community-restricted-ability'));
+    }
+
     private function member(Community $community, CommunityRole $role, ?User $user = null): User
     {
         $user ??= User::factory()->create();

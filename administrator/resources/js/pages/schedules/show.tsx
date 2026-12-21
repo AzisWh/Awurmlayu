@@ -1,5 +1,6 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { type ReactNode } from 'react';
+import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,6 +26,8 @@ type Schedule = {
 };
 
 export default function ScheduleShow({ schedule }: { schedule: Schedule }) {
+    const errors =
+        (usePage().props as { errors?: Record<string, string> }).errors ?? {};
     const action = (endpoint: string, message: string) => {
         if (window.confirm(message))
             router.patch(`/schedules/${schedule.id}/${endpoint}`);
@@ -123,6 +126,13 @@ export default function ScheduleShow({ schedule }: { schedule: Schedule }) {
                         )}
                     </div>
                 </header>
+                {(errors.status || errors.schedule) && (
+                    <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+                        <InputError
+                            message={errors.status ?? errors.schedule}
+                        />
+                    </div>
+                )}
                 <Card className="gap-0 py-0 shadow-none">
                     <CardHeader className="border-b px-5 py-4 sm:px-6">
                         <CardTitle className="text-base">

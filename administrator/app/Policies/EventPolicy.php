@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\EventStatus;
 use App\Models\Community;
 use App\Models\Event;
 use App\Models\User;
@@ -27,31 +26,26 @@ class EventPolicy
 
     public function update(User $user, Event $event): bool
     {
-        return Gate::forUser($user)->allows('view', $event->community)
-            && in_array($event->status ?? EventStatus::Draft, [EventStatus::Draft, EventStatus::Published], true);
+        return Gate::forUser($user)->allows('view', $event->community);
     }
 
     public function delete(User $user, Event $event): bool
     {
-        return Gate::forUser($user)->allows('view', $event->community)
-            && ($event->status ?? EventStatus::Draft) === EventStatus::Draft;
+        return Gate::forUser($user)->allows('view', $event->community);
     }
 
     public function publish(User $user, Event $event): bool
     {
-        return Gate::forUser($user)->allows('view', $event->community)
-            && in_array($event->status ?? EventStatus::Draft, [EventStatus::Draft, EventStatus::Published], true);
+        return Gate::forUser($user)->allows('view', $event->community);
     }
 
     public function cancel(User $user, Event $event): bool
     {
-        return Gate::forUser($user)->allows('view', $event->community)
-            && $event->status === EventStatus::Published;
+        return Gate::forUser($user)->allows('view', $event->community);
     }
 
     public function complete(User $user, Event $event): bool
     {
-        return Gate::forUser($user)->allows('view', $event->community)
-            && $event->status === EventStatus::Published;
+        return Gate::forUser($user)->allows('view', $event->community);
     }
 }

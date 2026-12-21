@@ -7,22 +7,54 @@ use App\Models\Community;
 use App\Models\CommunityMembership;
 use App\Models\User;
 use DomainException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class CommunityMembershipService
 {
-    public function createCommunity(string $name, User $owner): Community
+    public function createCommunity(string $name, User $owner, ?string $description = null): Community
     {
-        return DB::transaction(function () use ($name, $owner): Community {
-            $community = Community::query()->create(['name' => $name]);
+        return DB::transaction(function () use ($name, $owner, $description): Community {
+            $community = Community::query()->create([
+                'name' => $name,
+                'description' => $description,
+            ]);
             $community->memberships()->create([
                 'user_id' => $owner->id,
                 'role' => CommunityRole::Owner,
             ]);
 
-            return $community;
+            return $community->refresh();
         });
+    }
+
+    public function addMember(User $actor, Community $community, User $user, CommunityRole $role): CommunityMembership
+    {
+        try {
+            return DB::transaction(function () use ($actor, $community, $user, $role): CommunityMembership {
+                $lockedCommunity = Community::query()->whereKey($community->id)->lockForUpdate()->firstOrFail();
+
+                Gate::forUser($actor)->authorize('manageMembers', $lockedCommunity);
+
+                if ($role === CommunityRole::Owner) {
+                    Gate::forUser($actor)->authorize('manageOwners', $lockedCommunity);
+                }
+
+                $this->ensureMembershipsMutable($lockedCommunity);
+
+                if ($lockedCommunity->memberships()->where('user_id', $user->id)->exists()) {
+                    throw new DomainException('This user is already a member of this community.');
+                }
+
+                return $lockedCommunity->memberships()->create([
+                    'user_id' => $user->id,
+                    'role' => $role,
+                ]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw new DomainException('This user is already a member of this community.');
+        }
     }
 
     public function changeRole(User $actor, CommunityMembership $membership, CommunityRole $role): CommunityMembership
@@ -40,6 +72,8 @@ class CommunityMembershipService
             if ($current->role === CommunityRole::Owner || $role === CommunityRole::Owner) {
                 Gate::forUser($actor)->authorize('manageOwners', $community);
             }
+
+            $this->ensureMembershipsMutable($community);
 
             if ($current->role === CommunityRole::Owner && $role !== CommunityRole::Owner) {
                 $this->ensureAnotherOwnerRemains($community);
@@ -66,11 +100,23 @@ class CommunityMembershipService
 
             if ($current->role === CommunityRole::Owner) {
                 Gate::forUser($actor)->authorize('manageOwners', $community);
+            }
+
+            $this->ensureMembershipsMutable($community);
+
+            if ($current->role === CommunityRole::Owner) {
                 $this->ensureAnotherOwnerRemains($community);
             }
 
             $current->delete();
         });
+    }
+
+    private function ensureMembershipsMutable(Community $community): void
+    {
+        if (! $community->canManageMembers()) {
+            throw new DomainException('Archived communities cannot modify memberships. Restore the community first.');
+        }
     }
 
     private function ensureAnotherOwnerRemains(Community $community): void

@@ -1,0 +1,1967 @@
+{
+  "_type": "export",
+  "__export_format": 4,
+  "__export_date": "2026-12-19T16:45:00.000Z",
+  "__export_source": "insomnia.desktop.app:v10.0.0",
+  "resources": [
+    {
+      "_id": "wrk_awurun_dotnet",
+      "parentId": null,
+      "_type": "workspace",
+      "name": "Awurawurun API (.NET 10)",
+      "description": "Complete Web Admin & Mobile REST API collection for Awurawurun .NET 10 Backend",
+      "scope": "collection"
+    },
+    {
+      "_id": "env_awurun_base",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "environment",
+      "name": "Local (.NET 10)",
+      "data": {
+        "base_url": "http://localhost:5050",
+        "token": "",
+        "refresh_token": "",
+        "community_id": "1",
+        "membership_id": "2",
+        "user_id": "3",
+        "schedule_id": "1",
+        "recurring_id": "1",
+        "event_id": "1",
+        "activity_id": "1"
+      },
+      "color": "#512bd4",
+      "isPrivate": false
+    },
+    {
+      "_id": "fld_health",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "01. Health",
+      "metaSortKey": -990
+    },
+    {
+      "_id": "req_health",
+      "parentId": "fld_health",
+      "_type": "request",
+      "name": "Health Check",
+      "description": "",
+      "url": "{{ _.base_url }}/health",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {},
+      "metaSortKey": -990
+    },
+    {
+      "_id": "fld_auth",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "02. Auth & Profile",
+      "metaSortKey": -980
+    },
+    {
+      "_id": "req_login_owner",
+      "parentId": "fld_auth",
+      "_type": "request",
+      "name": "Login (Demo Owner)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/auth/login",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"owner@awurawurun.test\",\n  \"password\": \"OwnerPassword123!\",\n  \"device_name\": \"insomnia-web\"\n}"
+      },
+      "authentication": {},
+      "metaSortKey": -980
+    },
+    {
+      "_id": "req_login_admin",
+      "parentId": "fld_auth",
+      "_type": "request",
+      "name": "Login (Demo Admin)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/auth/login",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"admin@awurawurun.test\",\n  \"password\": \"AdminPassword123!\",\n  \"device_name\": \"insomnia-web\"\n}"
+      },
+      "authentication": {},
+      "metaSortKey": -970
+    },
+    {
+      "_id": "req_login_member",
+      "parentId": "fld_auth",
+      "_type": "request",
+      "name": "Login (Demo Member)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/auth/login",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"member@awurawurun.test\",\n  \"password\": \"MemberPassword123!\",\n  \"device_name\": \"insomnia-mobile\"\n}"
+      },
+      "authentication": {},
+      "metaSortKey": -960
+    },
+    {
+      "_id": "req_register",
+      "parentId": "fld_auth",
+      "_type": "request",
+      "name": "Register User (with Role)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/auth/register",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"New Runner\",\n  \"email\": \"runner1@awurawurun.test\",\n  \"password\": \"Password123!\",\n  \"role\": \"member\",\n  \"device_name\": \"insomnia\"\n}"
+      },
+      "authentication": {},
+      "metaSortKey": -950
+    },
+    {
+      "_id": "req_refresh",
+      "parentId": "fld_auth",
+      "_type": "request",
+      "name": "Refresh Token",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/auth/refresh",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"refresh_token\": \"{{ _.refresh_token }}\",\n  \"device_name\": \"insomnia\"\n}"
+      },
+      "authentication": {},
+      "metaSortKey": -940
+    },
+    {
+      "_id": "req_logout",
+      "parentId": "fld_auth",
+      "_type": "request",
+      "name": "Logout",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/auth/logout",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"refresh_token\": \"{{ _.refresh_token }}\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -930
+    },
+    {
+      "_id": "req_me",
+      "parentId": "fld_auth",
+      "_type": "request",
+      "name": "Get My Profile (/me)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/me",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "activeOnly",
+          "value": "false",
+          "disabled": true
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -920
+    },
+    {
+      "_id": "req_me_profile",
+      "parentId": "fld_auth",
+      "_type": "request",
+      "name": "Update My Profile",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/me/profile",
+      "method": "PUT",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"Demo Owner\",\n  \"email\": \"owner@awurawurun.test\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -910
+    },
+    {
+      "_id": "req_me_password",
+      "parentId": "fld_auth",
+      "_type": "request",
+      "name": "Update My Password",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/me/password",
+      "method": "PUT",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"current_password\": \"OwnerPassword123!\",\n  \"new_password\": \"NewOwnerPassword123!\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -900
+    },
+    {
+      "_id": "fld_users",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "03. Users & Roles",
+      "metaSortKey": -970
+    },
+    {
+      "_id": "req_users_list",
+      "parentId": "fld_users",
+      "_type": "request",
+      "name": "List Users (Filter by Role)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/users",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "search",
+          "value": "",
+          "disabled": true
+        },
+        {
+          "name": "role",
+          "value": "member",
+          "disabled": true
+        },
+        {
+          "name": "page",
+          "value": "1"
+        },
+        {
+          "name": "perPage",
+          "value": "15"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -890
+    },
+    {
+      "_id": "req_users_show",
+      "parentId": "fld_users",
+      "_type": "request",
+      "name": "Get User by ID",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/users/{{ _.user_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -880
+    },
+    {
+      "_id": "req_users_create",
+      "parentId": "fld_users",
+      "_type": "request",
+      "name": "Create User with Role",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/users",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"Community Coordinator\",\n  \"email\": \"coordinator@awurawurun.test\",\n  \"password\": \"Password123!\",\n  \"role\": \"admin\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -870
+    },
+    {
+      "_id": "req_users_role",
+      "parentId": "fld_users",
+      "_type": "request",
+      "name": "Update User Role",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/users/{{ _.user_id }}/role",
+      "method": "PATCH",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"role\": \"admin\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -860
+    },
+    {
+      "_id": "fld_dashboard",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "04. Dashboard",
+      "metaSortKey": -960
+    },
+    {
+      "_id": "req_dashboard",
+      "parentId": "fld_dashboard",
+      "_type": "request",
+      "name": "Get Dashboard Overview",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/dashboard",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -850
+    },
+    {
+      "_id": "fld_communities",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "05. Communities",
+      "metaSortKey": -950
+    },
+    {
+      "_id": "req_comm_list_admin",
+      "parentId": "fld_communities",
+      "_type": "request",
+      "name": "List Communities (Admin)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "scope",
+          "value": "admin"
+        },
+        {
+          "name": "search",
+          "value": "",
+          "disabled": true
+        },
+        {
+          "name": "status",
+          "value": "active",
+          "disabled": true
+        },
+        {
+          "name": "page",
+          "value": "1"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -840
+    },
+    {
+      "_id": "req_comm_list_mobile",
+      "parentId": "fld_communities",
+      "_type": "request",
+      "name": "List Communities (Mobile)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "scope",
+          "value": "mobile"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -830
+    },
+    {
+      "_id": "req_comm_create",
+      "parentId": "fld_communities",
+      "_type": "request",
+      "name": "Create Community (Owner)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"Jakarta Sunrise Runners\",\n  \"description\": \"Weekly social running club around GBK.\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -820
+    },
+    {
+      "_id": "req_comm_show",
+      "parentId": "fld_communities",
+      "_type": "request",
+      "name": "Get Community Detail",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -810
+    },
+    {
+      "_id": "req_comm_update",
+      "parentId": "fld_communities",
+      "_type": "request",
+      "name": "Update Community (Owner)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}",
+      "method": "PUT",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"Awurawurun Demo Community\",\n  \"description\": \"Updated description.\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -800
+    },
+    {
+      "_id": "req_comm_archive",
+      "parentId": "fld_communities",
+      "_type": "request",
+      "name": "Archive Community (Owner)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/archive",
+      "method": "PATCH",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -790
+    },
+    {
+      "_id": "req_comm_restore",
+      "parentId": "fld_communities",
+      "_type": "request",
+      "name": "Restore Community (Owner)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/restore",
+      "method": "PATCH",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -780
+    },
+    {
+      "_id": "req_comm_delete",
+      "parentId": "fld_communities",
+      "_type": "request",
+      "name": "Delete Empty Community (Owner)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}",
+      "method": "DELETE",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -770
+    },
+    {
+      "_id": "fld_members",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "06. Community Members",
+      "metaSortKey": -940
+    },
+    {
+      "_id": "req_mem_list",
+      "parentId": "fld_members",
+      "_type": "request",
+      "name": "List Community Members",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/members",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "memberSearch",
+          "value": "",
+          "disabled": true
+        },
+        {
+          "name": "memberRole",
+          "value": "member",
+          "disabled": true
+        },
+        {
+          "name": "page",
+          "value": "1"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -760
+    },
+    {
+      "_id": "req_mem_add",
+      "parentId": "fld_members",
+      "_type": "request",
+      "name": "Add Member to Community",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/members",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"runner1@awurawurun.test\",\n  \"role\": \"member\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -750
+    },
+    {
+      "_id": "req_mem_role",
+      "parentId": "fld_members",
+      "_type": "request",
+      "name": "Change Member Role",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/members/{{ _.membership_id }}",
+      "method": "PATCH",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"role\": \"admin\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -740
+    },
+    {
+      "_id": "req_mem_remove",
+      "parentId": "fld_members",
+      "_type": "request",
+      "name": "Remove Member",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/members/{{ _.membership_id }}",
+      "method": "DELETE",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -730
+    },
+    {
+      "_id": "fld_schedules",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "07. Running Schedules (Web)",
+      "metaSortKey": -930
+    },
+    {
+      "_id": "req_sched_list",
+      "parentId": "fld_schedules",
+      "_type": "request",
+      "name": "List Running Schedules",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/schedules",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "community_id",
+          "value": "{{ _.community_id }}",
+          "disabled": true
+        },
+        {
+          "name": "search",
+          "value": "",
+          "disabled": true
+        },
+        {
+          "name": "status",
+          "value": "scheduled",
+          "disabled": true
+        },
+        {
+          "name": "period",
+          "value": "upcoming",
+          "disabled": true
+        },
+        {
+          "name": "page",
+          "value": "1"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -720
+    },
+    {
+      "_id": "req_sched_create",
+      "parentId": "fld_schedules",
+      "_type": "request",
+      "name": "Create Running Schedule",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/schedules",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"community_id\": 1,\n  \"title\": \"Morning Park 5K\",\n  \"description\": \"Easy conversational pace run.\",\n  \"schedule_date\": \"2027-01-15\",\n  \"start_time\": \"06:30\",\n  \"timezone\": \"Asia/Jakarta\",\n  \"duration_minutes\": 45,\n  \"location\": \"GBK Main Gate\",\n  \"distance_km\": 5.0,\n  \"difficulty\": \"beginner\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -710
+    },
+    {
+      "_id": "req_sched_show",
+      "parentId": "fld_schedules",
+      "_type": "request",
+      "name": "Get Schedule Detail",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/schedules/{{ _.schedule_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -700
+    },
+    {
+      "_id": "req_sched_update",
+      "parentId": "fld_schedules",
+      "_type": "request",
+      "name": "Update Schedule",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/schedules/{{ _.schedule_id }}",
+      "method": "PUT",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"title\": \"Morning Park 6K (Updated)\",\n  \"description\": \"Updated route.\",\n  \"schedule_date\": \"2027-01-15\",\n  \"start_time\": \"06:45\",\n  \"timezone\": \"Asia/Jakarta\",\n  \"duration_minutes\": 55,\n  \"location\": \"GBK Gate B\",\n  \"distance_km\": 6.0,\n  \"difficulty\": \"intermediate\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -690
+    },
+    {
+      "_id": "req_sched_cancel",
+      "parentId": "fld_schedules",
+      "_type": "request",
+      "name": "Cancel Schedule",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/schedules/{{ _.schedule_id }}/cancel",
+      "method": "PATCH",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -680
+    },
+    {
+      "_id": "req_sched_complete",
+      "parentId": "fld_schedules",
+      "_type": "request",
+      "name": "Complete Schedule",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/schedules/{{ _.schedule_id }}/complete",
+      "method": "PATCH",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -670
+    },
+    {
+      "_id": "req_sched_delete",
+      "parentId": "fld_schedules",
+      "_type": "request",
+      "name": "Delete Future One-Time Schedule",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/schedules/{{ _.schedule_id }}",
+      "method": "DELETE",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -660
+    },
+    {
+      "_id": "fld_recurring",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "08. Recurring Schedules (Web)",
+      "metaSortKey": -920
+    },
+    {
+      "_id": "req_rec_list",
+      "parentId": "fld_recurring",
+      "_type": "request",
+      "name": "List Recurring Schedules",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/recurring-schedules",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "community_id",
+          "value": "{{ _.community_id }}",
+          "disabled": true
+        },
+        {
+          "name": "active",
+          "value": "true",
+          "disabled": true
+        },
+        {
+          "name": "frequency",
+          "value": "weekly",
+          "disabled": true
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -650
+    },
+    {
+      "_id": "req_rec_create",
+      "parentId": "fld_recurring",
+      "_type": "request",
+      "name": "Create Recurring Schedule (Auto-Generates Occurrences)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/recurring-schedules",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"community_id\": 1,\n  \"title\": \"Saturday Tempo Run\",\n  \"description\": \"Weekly Saturday tempo session.\",\n  \"start_time\": \"06:00\",\n  \"duration_minutes\": 60,\n  \"location\": \"Senayan Circle\",\n  \"distance_km\": 8.0,\n  \"difficulty\": \"intermediate\",\n  \"frequency\": \"weekly\",\n  \"weekdays\": [\n    6\n  ],\n  \"starts_on\": \"2026-12-20\",\n  \"ends_on\": \"2027-01-31\",\n  \"timezone\": \"Asia/Jakarta\",\n  \"is_active\": true\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -640
+    },
+    {
+      "_id": "req_rec_show",
+      "parentId": "fld_recurring",
+      "_type": "request",
+      "name": "Get Recurring Schedule + Occurrences",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/recurring-schedules/{{ _.recurring_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -630
+    },
+    {
+      "_id": "req_rec_update",
+      "parentId": "fld_recurring",
+      "_type": "request",
+      "name": "Update Recurring Schedule",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/recurring-schedules/{{ _.recurring_id }}",
+      "method": "PUT",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"title\": \"Weekend Tempo Run\",\n  \"description\": \"Now Sat & Sun.\",\n  \"start_time\": \"06:00\",\n  \"duration_minutes\": 60,\n  \"location\": \"Senayan Circle\",\n  \"distance_km\": 10.0,\n  \"difficulty\": \"intermediate\",\n  \"frequency\": \"weekly\",\n  \"weekdays\": [\n    6,\n    7\n  ],\n  \"starts_on\": \"2026-12-20\",\n  \"ends_on\": \"2027-01-31\",\n  \"timezone\": \"Asia/Jakarta\",\n  \"is_active\": true\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -620
+    },
+    {
+      "_id": "req_rec_toggle",
+      "parentId": "fld_recurring",
+      "_type": "request",
+      "name": "Toggle Recurring Active",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/recurring-schedules/{{ _.recurring_id }}/active",
+      "method": "PATCH",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"is_active\": false\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -610
+    },
+    {
+      "_id": "fld_events",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "09. Events (Web)",
+      "metaSortKey": -910
+    },
+    {
+      "_id": "req_ev_list",
+      "parentId": "fld_events",
+      "_type": "request",
+      "name": "List Events",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "community_id",
+          "value": "{{ _.community_id }}",
+          "disabled": true
+        },
+        {
+          "name": "status",
+          "value": "draft",
+          "disabled": true
+        },
+        {
+          "name": "search",
+          "value": "",
+          "disabled": true
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -600
+    },
+    {
+      "_id": "req_ev_create",
+      "parentId": "fld_events",
+      "_type": "request",
+      "name": "Create Event (Draft, Multipart)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "multipart/form-data",
+        "params": [
+          {
+            "name": "community_id",
+            "value": "1"
+          },
+          {
+            "name": "title",
+            "value": "New Year 10K Fun Run"
+          },
+          {
+            "name": "description",
+            "value": "Community 10K celebration run."
+          },
+          {
+            "name": "location_name",
+            "value": "Monas Square"
+          },
+          {
+            "name": "location_address",
+            "value": "Central Jakarta"
+          },
+          {
+            "name": "starts_at_local",
+            "value": "2027-01-25T06:00"
+          },
+          {
+            "name": "ends_at_local",
+            "value": "2027-01-25T10:00"
+          },
+          {
+            "name": "timezone",
+            "value": "Asia/Jakarta"
+          },
+          {
+            "name": "capacity",
+            "value": "200"
+          },
+          {
+            "name": "poster",
+            "type": "file",
+            "fileName": "",
+            "disabled": true
+          }
+        ]
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -590
+    },
+    {
+      "_id": "req_ev_show",
+      "parentId": "fld_events",
+      "_type": "request",
+      "name": "Get Event Detail",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -580
+    },
+    {
+      "_id": "req_ev_poster",
+      "parentId": "fld_events",
+      "_type": "request",
+      "name": "Get Event Poster Image",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}/poster",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -570
+    },
+    {
+      "_id": "req_ev_update",
+      "parentId": "fld_events",
+      "_type": "request",
+      "name": "Update Event / Upload Poster (Multipart)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}",
+      "method": "PUT",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "multipart/form-data",
+        "params": [
+          {
+            "name": "title",
+            "value": "New Year 10K Fun Run"
+          },
+          {
+            "name": "description",
+            "value": "Updated with official poster."
+          },
+          {
+            "name": "location_name",
+            "value": "Monas Square"
+          },
+          {
+            "name": "location_address",
+            "value": "Central Jakarta"
+          },
+          {
+            "name": "starts_at_local",
+            "value": "2027-01-25T06:00"
+          },
+          {
+            "name": "ends_at_local",
+            "value": "2027-01-25T10:00"
+          },
+          {
+            "name": "timezone",
+            "value": "Asia/Jakarta"
+          },
+          {
+            "name": "capacity",
+            "value": "250"
+          },
+          {
+            "name": "remove_poster",
+            "value": "false"
+          },
+          {
+            "name": "poster",
+            "type": "file",
+            "fileName": ""
+          }
+        ]
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -560
+    },
+    {
+      "_id": "req_ev_publish",
+      "parentId": "fld_events",
+      "_type": "request",
+      "name": "Publish Event (Requires Poster)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}/publish",
+      "method": "PATCH",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -550
+    },
+    {
+      "_id": "req_ev_cancel",
+      "parentId": "fld_events",
+      "_type": "request",
+      "name": "Cancel Published Event",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}/cancel",
+      "method": "PATCH",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -540
+    },
+    {
+      "_id": "req_ev_complete",
+      "parentId": "fld_events",
+      "_type": "request",
+      "name": "Complete Published Event",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}/complete",
+      "method": "PATCH",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -530
+    },
+    {
+      "_id": "req_ev_delete",
+      "parentId": "fld_events",
+      "_type": "request",
+      "name": "Delete Draft Event",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}",
+      "method": "DELETE",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -520
+    },
+    {
+      "_id": "fld_mobile",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "10. Mobile API (Member Endpoints)",
+      "metaSortKey": -900
+    },
+    {
+      "_id": "req_mob_sched_list",
+      "parentId": "fld_mobile",
+      "_type": "request",
+      "name": "Mobile: Community Schedules",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/schedules",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "period",
+          "value": "upcoming",
+          "disabled": true
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -510
+    },
+    {
+      "_id": "req_mob_sched_show",
+      "parentId": "fld_mobile",
+      "_type": "request",
+      "name": "Mobile: Schedule Detail",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/schedules/{{ _.schedule_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -500
+    },
+    {
+      "_id": "req_mob_rec_list",
+      "parentId": "fld_mobile",
+      "_type": "request",
+      "name": "Mobile: Recurring Schedules (Active Only for Member)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/recurring-schedules",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -490
+    },
+    {
+      "_id": "req_mob_rec_show",
+      "parentId": "fld_mobile",
+      "_type": "request",
+      "name": "Mobile: Recurring Schedule Detail",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/recurring-schedules/{{ _.recurring_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -480
+    },
+    {
+      "_id": "req_mob_ev_list",
+      "parentId": "fld_mobile",
+      "_type": "request",
+      "name": "Mobile: Published Community Events",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/events",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -470
+    },
+    {
+      "_id": "req_mob_ev_show",
+      "parentId": "fld_mobile",
+      "_type": "request",
+      "name": "Mobile: Published Event Detail",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/events/{{ _.event_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -460
+    },
+    {
+      "_id": "fld_event_reg",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "11. Event Registration & Attendance",
+      "metaSortKey": -890
+    },
+    {
+      "_id": "req_ev_reg_create",
+      "parentId": "fld_event_reg",
+      "_type": "request",
+      "name": "Register for Published Event (Member)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}/register",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -450
+    },
+    {
+      "_id": "req_ev_reg_cancel",
+      "parentId": "fld_event_reg",
+      "_type": "request",
+      "name": "Cancel Event Registration (Member)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}/register",
+      "method": "DELETE",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -440
+    },
+    {
+      "_id": "req_ev_reg_list",
+      "parentId": "fld_event_reg",
+      "_type": "request",
+      "name": "List Event Registrations & Attendance (Owner/Admin)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}/registrations",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -430
+    },
+    {
+      "_id": "req_ev_att_checkin",
+      "parentId": "fld_event_reg",
+      "_type": "request",
+      "name": "Check In Participant (Owner/Admin)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}/attendance/check-in",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"user_id\": 3,\n  \"notes\": \"Arrived at start gate\"\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -420
+    },
+    {
+      "_id": "req_ev_att_undo",
+      "parentId": "fld_event_reg",
+      "_type": "request",
+      "name": "Undo Participant Check-In (Owner/Admin)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/events/{{ _.event_id }}/attendance/{{ _.user_id }}",
+      "method": "DELETE",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -410
+    },
+    {
+      "_id": "fld_activities",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "12. Running Activities, GPX & Leaderboard",
+      "metaSortKey": -880
+    },
+    {
+      "_id": "req_act_create",
+      "parentId": "fld_activities",
+      "_type": "request",
+      "name": "Record GPS / Manual Running Activity",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/activities",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"title\": \"Morning Senayan 5K\",\n  \"notes\": \"Easy conversational pace\",\n  \"source\": \"gps\",\n  \"moving_time_seconds\": 1620,\n  \"elapsed_time_seconds\": 1680,\n  \"elevation_gain_meters\": 24,\n  \"starts_at\": \"2026-12-21T00:00:00Z\",\n  \"timezone\": \"Asia/Jakarta\",\n  \"community_id\": 1,\n  \"route_points\": [\n    [-6.2185, 106.8020],\n    [-6.2140, 106.8025],\n    [-6.2095, 106.8030]\n  ]\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -400
+    },
+    {
+      "_id": "req_act_gpx",
+      "parentId": "fld_activities",
+      "_type": "request",
+      "name": "Import GPX File (Multipart)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/activities/import-gpx",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "multipart/form-data",
+        "params": [
+          {
+            "name": "file",
+            "type": "file",
+            "fileName": ""
+          },
+          {
+            "name": "title",
+            "value": "Imported GPX Morning Run"
+          },
+          {
+            "name": "community_id",
+            "value": "1"
+          },
+          {
+            "name": "timezone",
+            "value": "Asia/Jakarta"
+          }
+        ]
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -390
+    },
+    {
+      "_id": "req_act_list",
+      "parentId": "fld_activities",
+      "_type": "request",
+      "name": "List My Running Activities",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/activities",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "community_id",
+          "value": "{{ _.community_id }}",
+          "disabled": true
+        },
+        {
+          "name": "source",
+          "value": "gps",
+          "disabled": true
+        },
+        {
+          "name": "page",
+          "value": "1"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -380
+    },
+    {
+      "_id": "req_act_show",
+      "parentId": "fld_activities",
+      "_type": "request",
+      "name": "Get Activity Detail + Route Points",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/activities/{{ _.activity_id }}",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -370
+    },
+    {
+      "_id": "req_act_link",
+      "parentId": "fld_activities",
+      "_type": "request",
+      "name": "Link Activity to Community / Schedule / Event",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/activities/{{ _.activity_id }}/link",
+      "method": "PATCH",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"community_id\": 1,\n  \"running_schedule_id\": null,\n  \"event_id\": null\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -360
+    },
+    {
+      "_id": "req_act_delete",
+      "parentId": "fld_activities",
+      "_type": "request",
+      "name": "Delete Running Activity",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/activities/{{ _.activity_id }}",
+      "method": "DELETE",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -350
+    },
+    {
+      "_id": "req_comm_leaderboard",
+      "parentId": "fld_activities",
+      "_type": "request",
+      "name": "Community Leaderboard (Week / Month / All)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/communities/{{ _.community_id }}/leaderboard",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "period",
+          "value": "month"
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -340
+    }
+  ]
+}

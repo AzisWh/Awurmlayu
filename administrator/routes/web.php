@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\CommunityController;
+use App\Http\Controllers\CommunityMemberController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\RecurringScheduleController;
 use App\Http\Controllers\RunningScheduleController;
@@ -8,7 +11,20 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/dashboard')->name('home');
 
 Route::middleware(['auth', 'verified', 'can:access-dashboard'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    Route::get('communities', [CommunityController::class, 'index'])->name('communities.index');
+    Route::post('communities', [CommunityController::class, 'store'])->name('communities.store');
+    Route::get('communities/{community}/edit', [CommunityController::class, 'edit'])->name('communities.edit');
+    Route::get('communities/{community}', [CommunityController::class, 'show'])->name('communities.show');
+    Route::put('communities/{community}', [CommunityController::class, 'update'])->name('communities.update');
+    Route::patch('communities/{community}/archive', [CommunityController::class, 'archive'])->name('communities.archive');
+    Route::patch('communities/{community}/restore', [CommunityController::class, 'restore'])->name('communities.restore');
+    Route::delete('communities/{community}', [CommunityController::class, 'destroy'])->name('communities.destroy');
+
+    Route::post('communities/{community}/members', [CommunityMemberController::class, 'store'])->name('communities.members.store');
+    Route::patch('communities/{community}/members/{membership}', [CommunityMemberController::class, 'update'])->name('communities.members.update');
+    Route::delete('communities/{community}/members/{membership}', [CommunityMemberController::class, 'destroy'])->name('communities.members.destroy');
 
     Route::get('schedules', [RunningScheduleController::class, 'index'])->name('schedules.index');
     Route::get('schedules/create', [RunningScheduleController::class, 'create'])->name('schedules.create');

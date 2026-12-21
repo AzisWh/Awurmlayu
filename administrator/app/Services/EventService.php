@@ -98,7 +98,7 @@ class EventService
         if ($event->status === EventStatus::Published) {
             return $event;
         }
-        if ($event->status !== EventStatus::Draft) {
+        if (! $event->canBePublished()) {
             throw new DomainException('Only draft events can be published.');
         }
         if ($event->poster_path === null || ! Storage::disk(self::POSTER_DISK)->exists($event->poster_path)) {
@@ -145,7 +145,7 @@ class EventService
     public function delete(Event $event): void
     {
         $event->refresh();
-        if ($event->status !== EventStatus::Draft) {
+        if (! $event->canBeDeleted()) {
             throw new DomainException('Only draft events can be deleted.');
         }
 
@@ -157,7 +157,11 @@ class EventService
     private function transitionPublished(Event $event, EventStatus $status): Event
     {
         $event->refresh();
-        if ($event->status !== EventStatus::Published) {
+        $canTransition = $status === EventStatus::Cancelled
+            ? $event->canBeCancelled()
+            : $event->canBeCompleted();
+
+        if (! $canTransition) {
             throw new DomainException('Only published events can be cancelled or completed.');
         }
 
@@ -169,7 +173,7 @@ class EventService
 
     private function ensureEditable(Event $event): void
     {
-        if (! in_array($event->status, [EventStatus::Draft, EventStatus::Published], true)) {
+        if (! $event->canBeEdited()) {
             throw new DomainException('Cancelled or completed events cannot be edited.');
         }
     }

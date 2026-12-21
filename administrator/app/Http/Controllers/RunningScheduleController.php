@@ -85,9 +85,14 @@ class RunningScheduleController extends Controller
         return Inertia::render('schedules/show', ['schedule' => $this->pageSchedule($schedule->load('community'))]);
     }
 
-    public function edit(RunningSchedule $schedule): Response
+    public function edit(RunningSchedule $schedule): Response|RedirectResponse
     {
         Gate::authorize('update', $schedule);
+
+        if (! $schedule->canBeEdited()) {
+            return to_route('schedules.show', $schedule)
+                ->withErrors(['status' => 'Cancelled or completed schedules cannot be edited.']);
+        }
 
         return Inertia::render('schedules/edit', ['schedule' => $this->pageSchedule($schedule->load('community'))]);
     }
@@ -122,7 +127,7 @@ class RunningScheduleController extends Controller
 
     public function complete(RunningSchedule $schedule, RunningScheduleService $service): RedirectResponse
     {
-        Gate::authorize('update', $schedule);
+        Gate::authorize('complete', $schedule);
         try {
             $service->complete($schedule);
         } catch (DomainException $exception) {
@@ -169,9 +174,7 @@ class RunningScheduleController extends Controller
             'difficulty' => $schedule->difficulty,
             'status' => $schedule->status->value,
             'period' => $schedule->starts_at->isFuture() ? 'upcoming' : 'past',
-            'can_delete' => $schedule->recurring_schedule_id === null
-                && $schedule->status->value === 'scheduled'
-                && $schedule->starts_at->isFuture(),
+            'can_delete' => Gate::allows('delete', $schedule) && $schedule->canBeDeleted(),
         ];
     }
 }

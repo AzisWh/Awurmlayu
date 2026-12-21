@@ -1,8 +1,8 @@
 # Awurawurun — Project Handover
 
-**Last reviewed:** 2026-12-14 (Phase 2.5.0 repository audit and design proposal)  
-**Repository directory:** `administrator` (Laravel project root)  
-**Purpose:** Primary handover for the current checkout. Read this file and `test.md` before continuing.
+**Last reviewed:** 2026-12-17 (Mobile API Foundation & Community Discovery implemented and automated-verified)  
+**Repository directory:** `administrator` (Laravel project root; Git root at parent `/Users/mymac/Dev/Awurun`, active branch `administrator`)  
+**Purpose:** Primary handover for the current checkout. Read this file, `test.md`, and `docs/mobile-api-contract.md` before continuing.
 
 ## 1. Product and project overview
 
@@ -34,20 +34,20 @@ Architectural decisions:
 
 ## 3. Overall implementation status
 
-| Phase       | Scope                                                    | Actual status in this checkout                                                                                                                                                                                                 |
-| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Phase 1     | Administrator foundation and authentication              | Implemented. Automated regression tests pass. Developer-reported browser verification; not repeated in this task.                                                                                                              |
-| Phase 2.0   | Sanctum mobile API foundation                            | Implemented: login, logout, `/me`. Automated API tests pass. MySQL migration status remains blocked; Insomnia verification not performed here.                                                                                 |
-| Phase 2.1   | Role and Authorization Foundation                        | Implemented: global flag, community memberships, policies/service safeguards, dashboard gate. Automated authorization tests pass. Developer reports manual verification.                                                       |
-| Phase 2.2   | Community Management                                     | Developer reports completion and manual verification, but this checkout has no Community CRUD/member-management routes, controllers, pages, or feature tests. **Not present / not independently verifiable in this checkout.** |
-| Phase 2.3   | Running Schedule & Recurring Schedule Management         | Implemented in this checkout. Automated tests and listed quality checks pass. Browser, Insomnia, and MySQL migration verification **NOT RUN/BLOCKED**.                                                                         |
-| Phase 2.4.0 | Event Management database/model/authorization foundation | Implemented in this checkout. SQLite migration and automated tests pass. Developer reports all existing MySQL migrations are applied; agent-side MySQL access is blocked.                                                      |
-| Phase 2.4.1 | Event authoring, publication lifecycle, poster handling  | Implemented. Full Laravel suite and quality checks pass on SQLite/local tooling. Limited browser spot-check passed; full workflow/theme/responsive checks remain not run. Developer reports MySQL is current.                  |
-| Phase 2.5.0 | Registration & Attendance database/backend foundation    | Repository audit and design proposal documented; **implementation pending explicit approval**. No schema or application code added.                                                                                            |
-| Phase 2.5.1 | Registration and attendance workflows                    | Not implemented.                                                                                                                                                                                                               |
-| Phase 2.6   | Dashboard Overview & Analytics                           | Not implemented.                                                                                                                                                                                                               |
-| Phase 3     | Strava & Activity Integration                            | Not implemented.                                                                                                                                                                                                               |
-| Phase 4     | GPS, Leaderboard & Engagement                            | Not implemented.                                                                                                                                                                                                               |
+| Phase       | Scope                                                    | Actual status in this checkout                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 1     | Administrator foundation and authentication              | Implemented. Automated regression tests pass. Developer-reported browser verification; not repeated in this task.                                                                                                                                                                                                                                                                                              |
+| Phase 2.0   | Sanctum mobile API foundation & Community Discovery      | **Implemented & automated-verified (2026-12-17).** 9 endpoints under `/api/v1`: login, logout, `/me` (enriched active membership context), `GET /api/v1/communities`, `GET /api/v1/communities/{community}`, plus 4 schedule/recurring read endpoints. Consistent archived-community `404` handling after `403` auth. Contract in `docs/mobile-api-contract.md`; Insomnia guide in `test.md` §G (**NOT RUN**). |
+| Phase 2.1   | Role and Authorization Foundation                        | Implemented: global flag, community memberships, policies/service safeguards, dashboard gate. Automated authorization tests pass. Developer reports manual verification.                                                                                                                                                                                                                                       |
+| Phase 2.2   | Community Management                                     | **Implemented in this checkout (2026-12-17).** Community CRUD, archive/restore, safe history-preserving delete, member add/role-change/remove/search/pagination, policies/services, Inertia UI pages, and 9 feature tests (203 assertions) pass. Additive migration verified up/down on disposable SQLite & MySQL 9.6.0 and applied to local `awurawurun` (`[6] Ran`). Manual browser QA **NOT RUN**.          |
+| Phase 2.3   | Running Schedule & Recurring Schedule Management         | Implemented in this checkout. Automated tests and listed quality checks pass. Browser, Insomnia, and MySQL migration verification **NOT RUN/BLOCKED**.                                                                                                                                                                                                                                                         |
+| Phase 2.4.0 | Event Management database/model/authorization foundation | Implemented in this checkout. SQLite migration and automated tests pass. Developer reports all existing MySQL migrations are applied; agent-side MySQL access is blocked.                                                                                                                                                                                                                                      |
+| Phase 2.4.1 | Event authoring, publication lifecycle, poster handling  | Implemented. Full Laravel suite and quality checks pass on SQLite/local tooling. Limited browser spot-check passed; full workflow/theme/responsive checks remain not run. Developer reports MySQL is current.                                                                                                                                                                                                  |
+| Phase 2.5.0 | Registration & Attendance database/backend foundation    | Repository audit and design proposal documented; **implementation pending explicit approval**. No schema or application code added.                                                                                                                                                                                                                                                                            |
+| Phase 2.5.1 | Registration and attendance workflows                    | Not implemented.                                                                                                                                                                                                                                                                                                                                                                                               |
+| Phase 2.6   | Dashboard Overview & Analytics                           | **Partial (live overview totals implemented 2026-12-17).** `/dashboard` now displays scoped live totals (Communities, Running Schedules, Recurring Schedules, Events) and a per-community breakdown table via `DashboardController`. Attendance/activity analytics remain unimplemented.                                                                                                                       |
+| Phase 3     | Strava & Activity Integration                            | Not implemented.                                                                                                                                                                                                                                                                                                                                                                                               |
+| Phase 4     | GPS, Leaderboard & Engagement                            | Not implemented.                                                                                                                                                                                                                                                                                                                                                                                               |
 
 The Phase 2.2 discrepancy is material: the current code has the Phase 2.1 `Community` model and membership authorization foundation, which Phase 2.3 reuses. No Phase 2.2 management implementation was available to inspect or include in regression tests. The checkout directory also has no Git metadata, so a Git diff/uncommitted-change inventory could not be produced.
 
@@ -73,13 +73,13 @@ Existing authentication endpoints:
 
 ### Roles and schedule permissions
 
-- **Super Admin:** platform-wide Gate bypass; can manage/view schedules and recurring templates in all communities.
+- **Super Admin:** global platform-wide community authority scoped explicitly in `CommunityPolicy::before()` (plus `User::canAccessAdminDashboard()` and `ScheduleCommunityScope`). Global `Gate::before` was removed from `AppServiceProvider` on 2026-12-17 so Super Admin cannot bypass entity-state/lifecycle rules or unrelated future gates.
 - **Owner:** schedule actions within their community; cannot access other communities without Super Admin status.
 - **Admin:** same schedule permissions as Owner within assigned communities; schedule module does not modify membership/ownership roles.
 - **Member:** no administrator schedule pages or write actions. Sanctum API can read schedules in communities where the member belongs; recurring-template reads expose active templates only.
 - **Unassigned:** no dashboard/schedule access.
 
-Phase 2.4.0 adds `EventPolicy`; Phase 2.4.1 uses it for event routes and service actions. Owners/Admins are scoped through `CommunityPolicy::view`; Members and unassigned users are denied, and Super Admin uses the existing global Gate bypass. Updates are limited to Draft/Published, deletion to Draft, publishing to Draft (repeat publish preserves the first timestamp), and cancel/complete to Published. Cancelled/Completed events retain their poster and are not editable through the regular workflow.
+Phase 2.4.0 adds `EventPolicy`; Phase 2.4.1 uses it for event routes and service actions. As of the 2026-12-17 security fix, `EventPolicy` and `RunningSchedulePolicy` enforce role/community authorization only (delegating to `CommunityPolicy::view`), while entity-state and lifecycle restrictions live in model predicates (`Event::canBe*()`, `RunningSchedule::canBe*()`) and domain services (`EventService`, `RunningScheduleService`), with controllers returning controlled validation errors instead of uncaught `DomainException` HTTP 500 responses. Updates are limited to Draft/Published events (and Scheduled running schedules), deletion to Draft events (and future one-time Scheduled running schedules), publishing to Draft (repeat publish preserves the first timestamp), and cancel/complete to Published events (or Scheduled running schedules). Cancelled/Completed records are read-only for all roles including Super Admin.
 
 | Schedule capability                                | Super Admin                     | Owner (own community)              | Admin (own community)              | Member                     |
 | -------------------------------------------------- | ------------------------------- | ---------------------------------- | ---------------------------------- | -------------------------- |
@@ -496,3 +496,149 @@ These checks cover the current checkout only. They do not verify Phase 2.5.0 reg
 | Registration/attendance browser tests | **NOT APPLICABLE**  | No registration or attendance UI/routes exist in Phase 2.5.0.                                                                                                     |
 
 **Approval gate:** This proposal is pending review. Do not implement migrations, models, policies, services, or tests until explicit approval and resolution of the listed product decisions.
+
+## 13. Security & lifecycle authorization fix (2026-12-17)
+
+### Root cause
+
+`AppServiceProvider::boot()` previously registered an unconditional global `Gate::before(fn (User $user): ?bool => $user->isSuperAdmin() ? true : null)`. Meanwhile, `EventPolicy` and `RunningSchedulePolicy` combined community-role authorization with entity-lifecycle checks (`status`, `recurring_schedule_id`, `starts_at->isFuture()`). Because `Gate::before` returned `true` before policy methods executed:
+
+1. Super Admin bypassed entity-state checks in `EventPolicy` and `RunningSchedulePolicy`.
+2. `EventController::pageEvent()` exposed `can_edit`, `can_publish`, `can_cancel`, `can_complete`, and `can_delete` as `true` for Super Admin even on Cancelled/Completed events.
+3. `EventController::edit()` and `RunningScheduleController::edit()` allowed Super Admin to open the edit page (`200 OK`) for terminal Cancelled/Completed records.
+4. `EventController::cancel()`, `complete()`, and `destroy()` did not catch `DomainException` thrown by `EventService`, producing uncaught HTTP 500 errors when invoked by Super Admin on invalid lifecycle states. `EventController::update()` also bound all `DomainException` messages to the `poster` field even for status-lifecycle errors.
+5. `CommunityRecurringScheduleController` restricted users whose community role was `member` to active templates without excluding Super Admin.
+
+### Architectural changes
+
+1. **Scoped Super Admin authority to community policy:** Removed global `Gate::before` from `app/Providers/AppServiceProvider.php` and added `CommunityPolicy::before(User $user, string $ability): ?bool` in `app/Policies/CommunityPolicy.php`. `access-dashboard` continues to grant Super Admin access via `User::canAccessAdminDashboard()`.
+2. **Separated role authorization from domain-state validation:** Removed entity-state checks from `EventPolicy` and `RunningSchedulePolicy` (and added an explicit `RunningSchedulePolicy::complete()` ability). Both policies now delegate purely to `CommunityPolicy::view`, preserving Owner/Admin community isolation and Member/unassigned denial.
+3. **Centralized lifecycle predicates on models & services:** Added `canBeEdited()`, `canBePublished()`, `canBeCancelled()`, `canBeCompleted()`, and `canBeDeleted()` on `Event`, and `canBeEdited()`, `canBeCancelled()`, `canBeCompleted()`, and `canBeDeleted()` on `RunningSchedule`. `EventService` and `RunningScheduleService` refresh models and enforce these predicates, throwing `DomainException` on invalid state transitions.
+4. **Controlled controller error handling & UI capability flags:**
+    - `EventController::edit()` and `RunningScheduleController::edit()` redirect back to their respective `show` pages with a `status` validation error when a record is in a terminal state (after role authorization passes).
+    - `EventController::update()`, `publish()`, `cancel()`, `complete()`, and `destroy()` catch `DomainException` and throw `ValidationException` bound to the appropriate field (`status`, `poster`, or `event`), eliminating uncaught HTTP 500s.
+    - `EventController::pageEvent()` and `RunningScheduleController::pageSchedule()` combine `Gate::allows(...)` with model lifecycle predicates (`canBe*()`) so action visibility matches backend rules for all roles including Super Admin.
+    - `resources/js/pages/schedules/show.tsx` displays `errors.status` / `errors.schedule` consistently with `events/show.tsx`.
+    - `CommunityRecurringScheduleController` excludes Super Admin from the member-only `is_active = true` filter.
+
+### Files modified
+
+- `app/Providers/AppServiceProvider.php`
+- `app/Policies/CommunityPolicy.php`
+- `app/Policies/EventPolicy.php`
+- `app/Policies/RunningSchedulePolicy.php`
+- `app/Models/Event.php`
+- `app/Models/RunningSchedule.php`
+- `app/Services/EventService.php`
+- `app/Services/RunningScheduleService.php`
+- `app/Http/Controllers/EventController.php`
+- `app/Http/Controllers/RunningScheduleController.php`
+- `app/Http/Controllers/Api/V1/CommunityRecurringScheduleController.php`
+- `resources/js/pages/schedules/show.tsx`
+- `tests/Feature/EventManagementTest.php`
+- `tests/Feature/ScheduleManagementTest.php`
+- `tests/Feature/Authorization/RoleAuthorizationTest.php`
+- `resume.md` and `test.md`
+
+### Regression tests added
+
+- `EventManagementTest::test_super_admin_cannot_bypass_event_lifecycle_restrictions_and_gets_controlled_errors`: verifies UI capability flags (`can_*`) and controlled validation errors (no 500s) for Super Admin across Draft, Published, Cancelled, and Completed events.
+- `EventManagementTest::test_role_isolation_and_valid_lifecycle_actions_across_super_admin_owner_admin_and_member`: verifies 403 isolation for foreign Owners/Admins and Members (including on terminal events), controlled validation errors and valid transitions for own-community Admins, and valid global transitions for Super Admin.
+- `ScheduleManagementTest::test_super_admin_cannot_bypass_running_schedule_lifecycle_restrictions`: verifies Super Admin cannot edit, re-transition, or delete Cancelled/Completed schedules, past one-time schedules, or recurring occurrences, while retaining authority to delete valid future one-time schedules.
+- `ScheduleManagementTest::test_role_isolation_and_lifecycle_errors_across_owner_admin_and_member_schedules`: verifies 403 isolation for foreign Owners/Admins and Members, plus valid completion and subsequent controlled validation errors for own-community Admin.
+- `RoleAuthorizationTest::test_super_admin_retains_community_authority_without_global_gate_bypass`: verifies Super Admin keeps `CommunityPolicy` and `access-dashboard` authority without bypassing unrelated gates.
+- Updated 4 existing owner lifecycle assertions in `EventManagementTest` and `ScheduleManagementTest` from `403` to controlled session validation errors (`status`, `event`, `schedule`), reflecting the clean separation between authorization (`403`) and domain-state validation.
+
+### Verification results (2026-12-17)
+
+| Check                           | Status   | Actual result                                                                                                                                                                                                                       |
+| ------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authorization & lifecycle tests | **PASS** | `php artisan test --compact tests/Feature/Authorization/RoleAuthorizationTest.php tests/Feature/EventFoundationTest.php tests/Feature/EventManagementTest.php tests/Feature/ScheduleManagementTest.php`: 64 passed, 599 assertions. |
+| Full Laravel suite              | **PASS** | `php artisan test --compact`: 111 passed, 790 assertions.                                                                                                                                                                           |
+| Pint                            | **PASS** | `vendor/bin/pint --test`: 0 issues.                                                                                                                                                                                                 |
+| PHPStan                         | **PASS** | `vendor/bin/phpstan analyse --debug --memory-limit=1G`: level 7, 0 errors.                                                                                                                                                          |
+| Frontend format/lint            | **PASS** | `npm run check`: 89 formatted files, 79 linted files, 0 warnings/errors.                                                                                                                                                            |
+| TypeScript                      | **PASS** | `npm run types:check`: 0 errors.                                                                                                                                                                                                    |
+| Production build                | **PASS** | `npm run build`: built in 907ms (optional `fontaine` warning only).                                                                                                                                                                 |
+
+### Remaining limitations
+
+- **Manual browser QA status (2026-12-17):** The developer reported manual browser QA completion for the security/lifecycle fix, but individual scenario pass/fail outcomes remain pending confirmation in `test.md`. Phase 2.2 manual browser QA is **NOT RUN**.
+- Phase 2.5.0 remains unimplemented pending product-owner approval of the check-in window boundary and milestone scope.
+- Event and schedule lifecycle transitions still do not use row-level `lockForUpdate()` for concurrent admin clicks (acceptable for current single-admin mutations; Phase 2.5.0 registration capacity paths will require explicit `lockForUpdate()` and MySQL concurrency tests).
+
+## 14. Phase 2.2 Community & Member Management implementation (2026-12-17)
+
+### Scope implemented
+
+Resolves the previously documented Phase 2.2 repository gap with full Administrator Dashboard Community CRUD and Member Management:
+
+- **Database migration (additive & reversible):** Added `database/migrations/2026_12_17_000000_add_management_columns_to_communities_table.php` introducing nullable `description` (`text`) and indexed nullable `archived_at` (`timestamp`) on `communities`, preserving all existing `restrictOnDelete` foreign keys from `events`, `running_schedules`, and `recurring_schedules`.
+- **Community CRUD & safe archive/delete lifecycle:**
+    - Scoped community listing (`GET /communities`) with name search, Active/Archived filter, real operational counts (`memberships`, `events`, `runningSchedules`, `recurringSchedules`), and pagination.
+    - Create community (`POST /communities`) via modal dialog on `/communities`, assigning the creator as initial `Owner` transactionally in `CommunityMembershipService::createCommunity()`.
+    - Community detail (`GET /communities/{community}`) and edit (`GET /communities/{community}/edit`, `PUT /communities/{community}`).
+    - Archive & restore (`PATCH /communities/{community}/archive`, `PATCH /communities/{community}/restore`) preserving all historical schedules, recurring templates, events, and memberships; archived communities lock metadata edits and membership mutations until restored (enforced for all roles including Super Admin).
+    - Safe hard delete (`DELETE /communities/{community}`) allowed only when a community has zero events, running schedules, and recurring templates; communities with operational history return a controlled validation error guiding the user to archive instead.
+- **Member Management:**
+    - Paginated member roster on `/communities/{community}` with search by user name/email and role filter (`owner`, `admin`, `member`).
+    - Add existing registered user by normalized email (`POST /communities/{community}/members`), rejecting unknown users and duplicate memberships cleanly.
+    - Change member role (`PATCH /communities/{community}/members/{membership}`) and remove member (`DELETE /communities/{community}/members/{membership}`), enforcing cross-community membership binding checks (`404` on mismatched community/membership ID), Owner-only assignment/demotion/removal of Owner roles, archived-community lock, last-Owner protection (including for Super Admin), and safe redirect when an actor removes or demotes themselves out of dashboard access.
+- **Authorization & policies:**
+    - Extended `CommunityPolicy` with `create()` (Super Admin + existing Owners; Admin/Member denied) and `archive()` (Super Admin + own-community Owner; Admin/Member denied).
+    - Kept `CommunityPolicy::before()` strictly role/community-scoped (no global `Gate::before` restored); all lifecycle/domain state checks live in `Community::canBe*()` / `canManageMembers()`, `CommunityService`, and `CommunityMembershipService`.
+    - Form Requests (`StoreCommunityRequest`, `UpdateCommunityRequest`, `StoreCommunityMemberRequest`, `UpdateCommunityMemberRequest`) enforce authorization before validation so unauthorized actors receive `403` before user email existence checks run.
+- **Frontend UI & navigation:**
+    - Added **Communities** link (`/communities`) to `resources/js/components/app-sidebar.tsx` and `resources/js/components/app-header.tsx` for dashboard-authorized users.
+    - Added `resources/js/pages/communities/index.tsx`, `show.tsx`, `edit.tsx`, and `form.tsx` following existing Inertia + Radix UI + Tailwind conventions with loading, empty, error, and success states.
+- **Dashboard Live Overview Totals (requested alongside Phase 2.2 QA):**
+    - Added `app/Http/Controllers/DashboardController.php` and switched `GET /dashboard` in `routes/web.php` from static `Route::inertia(...)` to `DashboardController`.
+    - Replaced starter-kit `PlaceholderPattern` boxes in `resources/js/pages/dashboard.tsx` with 4 scoped live overview cards (**Communities**, **Running Schedules**, **Recurring Schedules**, **Events**) plus an **Overview by community** table linking directly to `/communities/{id}`.
+    - All dashboard totals are scoped through `ScheduleCommunityScope` (Super Admin sees platform-wide totals; Owner/Admin see only their assigned Owner/Admin communities).
+
+### Files added / modified for Phase 2.2 & Dashboard Overview
+
+- **Added:** `database/migrations/2026_12_17_000000_add_management_columns_to_communities_table.php`, `database/factories/CommunityFactory.php`, `app/Services/CommunityService.php`, `app/Http/Controllers/CommunityController.php`, `app/Http/Controllers/CommunityMemberController.php`, `app/Http/Controllers/DashboardController.php`, `app/Http/Requests/CommunityIndexRequest.php`, `app/Http/Requests/CommunityMemberIndexRequest.php`, `app/Http/Requests/StoreCommunityRequest.php`, `app/Http/Requests/UpdateCommunityRequest.php`, `app/Http/Requests/StoreCommunityMemberRequest.php`, `app/Http/Requests/UpdateCommunityMemberRequest.php`, `resources/js/pages/communities/index.tsx`, `resources/js/pages/communities/show.tsx`, `resources/js/pages/communities/edit.tsx`, `resources/js/pages/communities/form.tsx`, `tests/Feature/CommunityManagementTest.php`.
+- **Updated:** `app/Models/Community.php`, `app/Policies/CommunityPolicy.php`, `app/Services/CommunityMembershipService.php`, `routes/web.php`, `resources/js/components/app-sidebar.tsx`, `resources/js/components/app-header.tsx`, `resources/js/pages/dashboard.tsx`, `tests/Feature/DashboardTest.php`, `resume.md`, `test.md`, `resume-gemini.md`.
+
+### Phase 2.2 & Dashboard verification results (2026-12-17)
+
+| Check                                    | Status      | Actual result                                                                                                                           |
+| ---------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 2.2 feature tests                  | **PASS**    | `php artisan test --compact tests/Feature/CommunityManagementTest.php`: 9 passed, 203 assertions (`495ms`).                             |
+| Dashboard feature tests                  | **PASS**    | `php artisan test --compact tests/Feature/DashboardTest.php`: 5 passed, 62 assertions (`314ms`).                                        |
+| Full Laravel suite                       | **PASS**    | `php artisan test --compact`: 121 passed, 1048 assertions (`3.09s`).                                                                    |
+| Pint                                     | **PASS**    | `vendor/bin/pint --test`: 0 issues.                                                                                                     |
+| PHPStan                                  | **PASS**    | `vendor/bin/phpstan analyse --debug --memory-limit=1G`: level 7, 0 errors.                                                              |
+| Frontend format/lint                     | **PASS**    | `npm run check`: 93 formatted files, 83 linted files, 0 warnings/errors.                                                                |
+| TypeScript                               | **PASS**    | `npm run types:check`: 0 errors.                                                                                                        |
+| Production build                         | **PASS**    | `npm run build`: built in `903ms` (optional `fontaine` warning only).                                                                   |
+| Community route registration             | **PASS**    | `php artisan route:list --path=communities`: 11 web routes + 4 existing schedule API read routes.                                       |
+| Disposable SQLite migration up/down      | **PASS**    | All 13 migrations ran up; Phase 2.2 migration rolled back and re-applied cleanly; temp file deleted.                                    |
+| Disposable MySQL 9.6.0 migration up/down | **PASS**    | Ran up/rollback/up on temporary `awurawurun_phase22_verify`, then dropped temporary DB.                                                 |
+| Local MySQL (`awurawurun`) migration     | **PASS**    | `php artisan migrate` applied `2026_12_17_000000_add_management_columns_to_communities_table` (`[6] Ran`); all 13 migrations are `Ran`. |
+| Phase 2.2 & Dashboard manual browser QA  | **NOT RUN** | Ready for local browser QA via `test.md` §O.                                                                                            |
+
+### Next recommended milestone
+
+- Complete manual browser QA (`test.md` §O) and manual Insomnia QA (`test.md` §G), commit the security fix + Phase 2.2 + Dashboard overview + Mobile API Community Discovery changes when approved, then proceed to **Phase 2.5.0 (Registration & Attendance DB/backend foundation)** once the check-in time-window boundary (`events.starts_at <= now <= events.ends_at`, inclusive) is confirmed.
+
+## 15. Mobile API Foundation & Community Discovery (2026-12-17)
+
+### Scope implemented
+
+Audited the existing `/api/v1` Sanctum API (7 prior routes) and implemented the Community Discovery endpoints and contract documentation for the future React Native + TypeScript client (9 total routes under `/api/v1`; see `docs/mobile-api-contract.md`):
+
+- **New endpoints:**
+    - `GET /api/v1/communities` (`Api\V1\CommunityController@index`): paginated list (`per_page` 1–50, default 15) with optional `search`, returning active communities the user belongs to (or all active communities for Super Admin) with `members_count` and `membership: { role, joined_at }`. Eager-loads memberships and counts to prevent N+1 queries.
+    - `GET /api/v1/communities/{community}` (`Api\V1\CommunityController@show`): returns active community details and the user's membership role/joined timestamp; enforces `CommunityPolicy::viewMobile` (`403` for non-members) before archived-community `404` hiding.
+- **Membership context enrichment (`/api/v1/me` & `/api/v1/auth/login`):**
+    - Extended `User::authorizationContext(bool $adminOnly = false, bool $activeOnly = false)` with `community_id`, `community_name`, and `joined_at` alongside preserved `id`, `role`, and `community: { id, name }`.
+    - `UserResource` calls `authorizationContext(activeOnly: true)` so mobile `/me` excludes archived communities while web `HandleInertiaRequests` (`adminOnly: true, activeOnly: false`) still shows archived communities to dashboard admins for restoration.
+- **Consistent archived-community enforcement across mobile schedule APIs:**
+    - `CommunityScheduleController` and `CommunityRecurringScheduleController` now enforce `abort_if($community->isArchived(), 404)` after `Gate::authorize('viewMobile', $community)` so unauthorized actors still get `403` and authorized actors (including Super Admin) cannot read archived communities through mobile endpoints.
+- **Files added / modified:**
+    - Added: `app/Http/Controllers/Api/V1/CommunityController.php`, `app/Http/Requests/Api/V1/CommunityIndexRequest.php`, `app/Http/Resources/Api/V1/CommunityResource.php`, `tests/Feature/Api/V1/CommunityDiscoveryApiTest.php`, `docs/mobile-api-contract.md`.
+    - Updated: `routes/api.php`, `app/Models/User.php`, `app/Http/Resources/Api/V1/UserResource.php`, `app/Http/Controllers/Api/V1/CommunityScheduleController.php`, `app/Http/Controllers/Api/V1/CommunityRecurringScheduleController.php`, `test.md` (§G executable Insomnia guide + §P results), `resume.md`, `resume-gemini.md`.
+- **Database changes:** None (reuses existing `communities` and `community_memberships` schema).
+- **Automated verification:** 15 API tests (219 assertions) and full 128-test suite (1219 assertions) pass; Pint, PHPStan level 7, `npm run check`, `npm run types:check`, and `npm run build` pass. Manual Insomnia verification remains **NOT RUN** (`test.md` §G).
