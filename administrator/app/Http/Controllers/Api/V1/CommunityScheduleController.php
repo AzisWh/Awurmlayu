@@ -14,6 +14,7 @@ class CommunityScheduleController extends Controller
     public function index(ScheduleIndexRequest $request, Community $community): AnonymousResourceCollection
     {
         Gate::authorize('viewMobile', $community);
+        abort_if($community->isArchived(), 404);
         $filters = $request->validated();
         $query = $community->runningSchedules()->orderBy('starts_at');
 
@@ -43,6 +44,7 @@ class CommunityScheduleController extends Controller
     public function show(Community $community, int $schedule): RunningScheduleResource
     {
         Gate::authorize('viewMobile', $community);
+        abort_if($community->isArchived(), 404);
 
         return (new RunningScheduleResource($community->runningSchedules()->findOrFail($schedule)))
             ->additional(['success' => true, 'message' => 'Schedule retrieved.']);

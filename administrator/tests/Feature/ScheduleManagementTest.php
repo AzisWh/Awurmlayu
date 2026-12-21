@@ -159,7 +159,10 @@ class ScheduleManagementTest extends TestCase
         $historical = app(RunningScheduleService::class)->create($community, $owner, array_replace($this->scheduleData($community), [
             'schedule_date' => '2026-12-10',
         ]));
-        $this->actingAs($owner)->delete(route('schedules.destroy', $historical))->assertForbidden();
+        $this->actingAs($owner)->from(route('schedules.show', $historical))
+            ->delete(route('schedules.destroy', $historical))
+            ->assertRedirect(route('schedules.show', $historical))
+            ->assertSessionHasErrors(['schedule']);
         $this->assertDatabaseHas('running_schedules', ['id' => $historical->id]);
     }
 
@@ -301,6 +304,113 @@ class ScheduleManagementTest extends TestCase
             ->assertJsonPath('data.title', 'Saturday easy run');
         $this->withToken($token)->getJson("/api/v1/communities/{$community->id}/recurring-schedules/{$active->id}")->assertOk();
         $this->withToken($token)->getJson("/api/v1/communities/{$community->id}/recurring-schedules/{$inactive->id}")->assertNotFound();
+    }
+
+    public function test_super_admin_cannot_bypass_running_schedule_lifecycle_restrictions(): void
+    {
+        $community = Community::query()->create(['name' => 'City Runners']);
+        $owner = $this->member($community, CommunityRole::Owner);
+        $superAdmin = User::factory()->create();
+        $superAdmin->forceFill(['is_super_admin' => true])->save();
+        $scheduleService = app(RunningScheduleService::class);
+
+        // Terminal schedules (cancelled and completed) cannot be edited, transitioned again, or deleted by Super Admin.
+        foreach (['cancelled', 'completed'] as $terminalAction) {
+            $schedule = $scheduleService->create($community, $owner, $this->scheduleData($community));
+            $terminalAction === 'cancelled'
+                ? $scheduleService->cancel($schedule)
+                : $scheduleService->complete($schedule);
+
+            $this->actingAs($superAdmin)->get(route('schedules.show', $schedule))
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->where('schedule.can_delete', false));
+
+            $this->actingAs($superAdmin)->get(route('schedules.edit', $schedule))
+                ->assertRedirect(route('schedules.show', $schedule))
+                ->assertSessionHasErrors(['status']);
+
+            $this->actingAs($superAdmin)->from(route('schedules.show', $schedule))
+                ->put(route('schedules.update', $schedule), $this->scheduleData($community))
+                ->assertRedirect(route('schedules.show', $schedule))
+                ->assertSessionHasErrors(['status']);
+
+            $this->actingAs($superAdmin)->from(route('schedules.show', $schedule))
+                ->patch(route('schedules.cancel', $schedule))
+                ->assertRedirect(route('schedules.show', $schedule))
+                ->assertSessionHasErrors(['status']);
+
+            $this->actingAs($superAdmin)->from(route('schedules.show', $schedule))
+                ->patch(route('schedules.complete', $schedule))
+                ->assertRedirect(route('schedules.show', $schedule))
+                ->assertSessionHasErrors(['status']);
+
+            $this->actingAs($superAdmin)->from(route('schedules.show', $schedule))
+                ->delete(route('schedules.destroy', $schedule))
+                ->assertRedirect(route('schedules.show', $schedule))
+                ->assertSessionHasErrors(['schedule']);
+
+            $this->assertSame($terminalAction, $schedule->refresh()->status->value);
+            $this->assertDatabaseHas('running_schedules', ['id' => $schedule->id]);
+        }
+
+        // Past one-time schedule and recurring occurrence cannot be deleted by Super Admin.
+        $past = $scheduleService->create($community, $owner, array_replace($this->scheduleData($community), [
+            'schedule_date' => '2026-12-10',
+        ]));
+        $this->actingAs($superAdmin)->from(route('schedules.show', $past))
+            ->delete(route('schedules.destroy', $past))
+            ->assertRedirect(route('schedules.show', $past))
+            ->assertSessionHasErrors(['schedule']);
+        $this->assertDatabaseHas('running_schedules', ['id' => $past->id]);
+
+        $template = app(RecurringScheduleService::class)->create($community, $owner, $this->templateData([
+            'frequency' => 'daily', 'starts_on' => '2026-12-15', 'timezone' => 'UTC',
+        ]));
+        $occurrence = $template->occurrences()->orderBy('schedule_date')->firstOrFail();
+        $this->actingAs($superAdmin)->from(route('schedules.show', $occurrence))
+            ->delete(route('schedules.destroy', $occurrence))
+            ->assertRedirect(route('schedules.show', $occurrence))
+            ->assertSessionHasErrors(['schedule']);
+        $this->assertDatabaseHas('running_schedules', ['id' => $occurrence->id]);
+
+        // Super Admin retains global authority to manage valid future scheduled one-time activities.
+        $future = $scheduleService->create($community, $owner, $this->scheduleData($community));
+        $this->actingAs($superAdmin)->delete(route('schedules.destroy', $future))
+            ->assertRedirect(route('schedules.index'));
+        $this->assertDatabaseMissing('running_schedules', ['id' => $future->id]);
+    }
+
+    public function test_role_isolation_and_lifecycle_errors_across_owner_admin_and_member_schedules(): void
+    {
+        $communityA = Community::query()->create(['name' => 'City Runners']);
+        $communityB = Community::query()->create(['name' => 'Coastal Runners']);
+        $ownerA = $this->member($communityA, CommunityRole::Owner);
+        $adminA = $this->member($communityA, CommunityRole::Admin);
+        $memberA = $this->member($communityA, CommunityRole::Member);
+        $ownerB = $this->member($communityB, CommunityRole::Owner);
+        $adminB = $this->member($communityB, CommunityRole::Admin);
+        $schedule = app(RunningScheduleService::class)->create($communityA, $ownerA, $this->scheduleData($communityA));
+
+        foreach ([$ownerB, $adminB, $memberA] as $unauthorized) {
+            $this->actingAs($unauthorized)->get(route('schedules.show', $schedule))->assertForbidden();
+            $this->actingAs($unauthorized)->get(route('schedules.edit', $schedule))->assertForbidden();
+            $this->actingAs($unauthorized)->put(route('schedules.update', $schedule), $this->scheduleData($communityA))->assertForbidden();
+            $this->actingAs($unauthorized)->patch(route('schedules.cancel', $schedule))->assertForbidden();
+            $this->actingAs($unauthorized)->patch(route('schedules.complete', $schedule))->assertForbidden();
+            $this->actingAs($unauthorized)->delete(route('schedules.destroy', $schedule))->assertForbidden();
+        }
+
+        // Own-community Admin can complete a scheduled activity and then receives controlled validation errors on further edits/transitions.
+        $this->actingAs($adminA)->patch(route('schedules.complete', $schedule))->assertRedirect();
+        $this->assertSame('completed', $schedule->refresh()->status->value);
+
+        $this->actingAs($adminA)->get(route('schedules.edit', $schedule))
+            ->assertRedirect(route('schedules.show', $schedule))
+            ->assertSessionHasErrors(['status']);
+        $this->actingAs($adminA)->from(route('schedules.show', $schedule))
+            ->patch(route('schedules.cancel', $schedule))
+            ->assertRedirect(route('schedules.show', $schedule))
+            ->assertSessionHasErrors(['status']);
     }
 
     /** @return array<string, mixed> */

@@ -26,7 +26,6 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
-        Gate::before(fn (User $user): ?bool => $user->isSuperAdmin() ? true : null);
         Gate::define('access-dashboard', fn (User $user): bool => $user->canAccessAdminDashboard());
     }
 

@@ -6,6 +6,7 @@ import {
     LayoutGrid,
     Repeat,
     Ticket,
+    Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
@@ -29,6 +30,7 @@ const mainNavItems: NavItem[] = [
         href: dashboard(),
         icon: LayoutGrid,
     },
+    { title: 'Communities', href: '/communities', icon: Users },
     { title: 'Running Schedules', href: '/schedules', icon: CalendarDays },
     {
         title: 'Recurring Schedules',

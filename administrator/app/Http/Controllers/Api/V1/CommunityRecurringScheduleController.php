@@ -14,9 +14,10 @@ class CommunityRecurringScheduleController extends Controller
     public function index(RecurringScheduleIndexRequest $request, Community $community): AnonymousResourceCollection
     {
         Gate::authorize('viewMobile', $community);
+        abort_if($community->isArchived(), 404);
         $query = $community->recurringSchedules()->orderBy('title');
 
-        if ($request->user()->communityRole($community)?->value === 'member') {
+        if (! $request->user()->isSuperAdmin() && $request->user()->communityRole($community)?->value === 'member') {
             $query->where('is_active', true);
         } elseif ($request->has('active')) {
             $query->where('is_active', (bool) $request->validated('active'));
@@ -33,9 +34,10 @@ class CommunityRecurringScheduleController extends Controller
     public function show(Community $community, int $recurringSchedule): RecurringScheduleResource
     {
         Gate::authorize('viewMobile', $community);
+        abort_if($community->isArchived(), 404);
         $query = $community->recurringSchedules();
 
-        if (request()->user()->communityRole($community)?->value === 'member') {
+        if (! request()->user()->isSuperAdmin() && request()->user()->communityRole($community)?->value === 'member') {
             $query->where('is_active', true);
         }
 

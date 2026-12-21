@@ -22,7 +22,8 @@ class RunningScheduleService
     /** @param array<string, mixed> $data */
     public function update(RunningSchedule $schedule, array $data): RunningSchedule
     {
-        if ($schedule->status !== RunningScheduleStatus::Scheduled) {
+        $schedule->refresh();
+        if (! $schedule->canBeEdited()) {
             throw new DomainException('Cancelled or completed schedules cannot be edited.');
         }
 
@@ -34,7 +35,8 @@ class RunningScheduleService
 
     public function cancel(RunningSchedule $schedule): RunningSchedule
     {
-        if ($schedule->status !== RunningScheduleStatus::Scheduled) {
+        $schedule->refresh();
+        if (! $schedule->canBeCancelled()) {
             throw new DomainException('Only scheduled activities can be cancelled.');
         }
 
@@ -46,7 +48,8 @@ class RunningScheduleService
 
     public function complete(RunningSchedule $schedule): RunningSchedule
     {
-        if ($schedule->status !== RunningScheduleStatus::Scheduled) {
+        $schedule->refresh();
+        if (! $schedule->canBeCompleted()) {
             throw new DomainException('Only scheduled activities can be marked completed.');
         }
 
@@ -58,7 +61,8 @@ class RunningScheduleService
 
     public function deleteSafely(RunningSchedule $schedule): void
     {
-        if ($schedule->recurring_schedule_id !== null || $schedule->status !== RunningScheduleStatus::Scheduled || ! $schedule->starts_at->isFuture()) {
+        $schedule->refresh();
+        if (! $schedule->canBeDeleted()) {
             throw new DomainException('Only future one-time scheduled activities can be deleted.');
         }
 

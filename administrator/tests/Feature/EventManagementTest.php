@@ -241,7 +241,11 @@ class EventManagementTest extends TestCase
 
         $this->actingAs($owner)->patch(route('events.cancel', $event))->assertRedirect(route('events.show', $event));
         $this->assertSame(EventStatus::Cancelled, $event->refresh()->status);
-        $this->actingAs($owner)->patch(route('events.complete', $event))->assertForbidden();
+        $this->actingAs($owner)->from(route('events.show', $event))
+            ->patch(route('events.complete', $event))
+            ->assertRedirect(route('events.show', $event))
+            ->assertSessionHasErrors(['status']);
+        $this->assertSame(EventStatus::Cancelled, $event->refresh()->status);
     }
 
     public function test_registration_period_must_end_after_it_starts(): void
@@ -302,7 +306,11 @@ class EventManagementTest extends TestCase
         $service->publish($event);
         $service->cancel($event);
 
-        $this->actingAs($owner)->put(route('events.update', $event), $this->eventData($community))->assertForbidden();
+        $this->actingAs($owner)->from(route('events.show', $event))
+            ->put(route('events.update', $event), $this->eventData($community))
+            ->assertRedirect(route('events.show', $event))
+            ->assertSessionHasErrors(['status']);
+        $this->assertSame('Spring Charity Run', $event->refresh()->title);
 
         try {
             $service->complete($event);
@@ -331,7 +339,11 @@ class EventManagementTest extends TestCase
         ]));
         $publishedPoster = $published->poster_path;
         $service->publish($published);
-        $this->actingAs($owner)->delete(route('events.destroy', $published))->assertForbidden();
+        $this->actingAs($owner)->from(route('events.show', $published))
+            ->delete(route('events.destroy', $published))
+            ->assertRedirect(route('events.show', $published))
+            ->assertSessionHasErrors(['event']);
+        $this->assertDatabaseHas('events', ['id' => $published->id]);
         Storage::disk('local')->assertExists($publishedPoster);
     }
 
@@ -412,6 +424,170 @@ class EventManagementTest extends TestCase
 
         $this->assertSame([$published->id], Event::query()->activePublic()->pluck('id')->all());
         $this->assertNotContains($draft->id, Event::query()->activePublic()->pluck('id')->all());
+    }
+
+    public function test_super_admin_cannot_bypass_event_lifecycle_restrictions_and_gets_controlled_errors(): void
+    {
+        $community = Community::query()->create(['name' => 'City Runners']);
+        $owner = $this->member($community, CommunityRole::Owner);
+        $superAdmin = User::factory()->create();
+        $superAdmin->forceFill(['is_super_admin' => true])->save();
+        $service = app(EventService::class);
+
+        $draft = $service->create($community, $owner, $this->serviceEventData(['title' => 'Draft Run']));
+
+        $this->actingAs($superAdmin)->get(route('events.show', $draft))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('event.can_edit', true)
+                ->where('event.can_publish', true)
+                ->where('event.can_cancel', false)
+                ->where('event.can_complete', false)
+                ->where('event.can_delete', true)
+            );
+
+        $this->actingAs($superAdmin)->from(route('events.show', $draft))
+            ->patch(route('events.cancel', $draft))
+            ->assertRedirect(route('events.show', $draft))
+            ->assertSessionHasErrors(['status']);
+        $this->actingAs($superAdmin)->from(route('events.show', $draft))
+            ->patch(route('events.complete', $draft))
+            ->assertRedirect(route('events.show', $draft))
+            ->assertSessionHasErrors(['status']);
+        $this->actingAs($superAdmin)->from(route('events.show', $draft))
+            ->patch(route('events.publish', $draft))
+            ->assertRedirect(route('events.show', $draft))
+            ->assertSessionHasErrors(['poster']);
+        $this->assertSame(EventStatus::Draft, $draft->refresh()->status);
+
+        $published = $service->create($community, $owner, $this->serviceEventData([
+            'title' => 'Published Run',
+            'poster' => UploadedFile::fake()->image('poster.jpg'),
+        ]));
+        $publishedPoster = $published->poster_path;
+        $service->publish($published);
+
+        $this->actingAs($superAdmin)->get(route('events.show', $published))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('event.can_edit', true)
+                ->where('event.can_publish', false)
+                ->where('event.can_cancel', true)
+                ->where('event.can_complete', true)
+                ->where('event.can_delete', false)
+            );
+
+        $this->actingAs($superAdmin)->from(route('events.show', $published))
+            ->delete(route('events.destroy', $published))
+            ->assertRedirect(route('events.show', $published))
+            ->assertSessionHasErrors(['event']);
+        $this->assertDatabaseHas('events', ['id' => $published->id]);
+        Storage::disk('local')->assertExists($publishedPoster);
+
+        foreach ([EventStatus::Cancelled, EventStatus::Completed] as $terminalStatus) {
+            $terminal = $service->create($community, $owner, $this->serviceEventData([
+                'title' => "Terminal {$terminalStatus->value} Run",
+                'poster' => UploadedFile::fake()->image('poster.jpg'),
+            ]));
+            $posterPath = $terminal->poster_path;
+            $service->publish($terminal);
+            $terminalStatus === EventStatus::Cancelled ? $service->cancel($terminal) : $service->complete($terminal);
+
+            $this->actingAs($superAdmin)->get(route('events.show', $terminal))
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->where('event.can_edit', false)
+                    ->where('event.can_publish', false)
+                    ->where('event.can_cancel', false)
+                    ->where('event.can_complete', false)
+                    ->where('event.can_delete', false)
+                );
+
+            $this->actingAs($superAdmin)->get(route('events.edit', $terminal))
+                ->assertRedirect(route('events.show', $terminal))
+                ->assertSessionHasErrors(['status']);
+
+            $this->actingAs($superAdmin)->from(route('events.show', $terminal))
+                ->put(route('events.update', $terminal), $this->eventData($community))
+                ->assertRedirect(route('events.show', $terminal))
+                ->assertSessionHasErrors(['status']);
+
+            $this->actingAs($superAdmin)->from(route('events.show', $terminal))
+                ->patch(route('events.publish', $terminal))
+                ->assertRedirect(route('events.show', $terminal))
+                ->assertSessionHasErrors(['status']);
+
+            $this->actingAs($superAdmin)->from(route('events.show', $terminal))
+                ->patch(route('events.cancel', $terminal))
+                ->assertRedirect(route('events.show', $terminal))
+                ->assertSessionHasErrors(['status']);
+
+            $this->actingAs($superAdmin)->from(route('events.show', $terminal))
+                ->patch(route('events.complete', $terminal))
+                ->assertRedirect(route('events.show', $terminal))
+                ->assertSessionHasErrors(['status']);
+
+            $this->actingAs($superAdmin)->from(route('events.show', $terminal))
+                ->delete(route('events.destroy', $terminal))
+                ->assertRedirect(route('events.show', $terminal))
+                ->assertSessionHasErrors(['event']);
+
+            $this->assertSame($terminalStatus, $terminal->refresh()->status);
+            $this->assertSame("Terminal {$terminalStatus->value} Run", $terminal->title);
+            Storage::disk('local')->assertExists($posterPath);
+        }
+    }
+
+    public function test_role_isolation_and_valid_lifecycle_actions_across_super_admin_owner_admin_and_member(): void
+    {
+        $communityA = Community::query()->create(['name' => 'City Runners']);
+        $communityB = Community::query()->create(['name' => 'Coastal Runners']);
+        $ownerA = $this->member($communityA, CommunityRole::Owner);
+        $adminA = $this->member($communityA, CommunityRole::Admin);
+        $memberA = $this->member($communityA, CommunityRole::Member);
+        $ownerB = $this->member($communityB, CommunityRole::Owner);
+        $adminB = $this->member($communityB, CommunityRole::Admin);
+        $superAdmin = User::factory()->create();
+        $superAdmin->forceFill(['is_super_admin' => true])->save();
+        $service = app(EventService::class);
+
+        $eventA = $service->create($communityA, $ownerA, $this->serviceEventData([
+            'poster' => UploadedFile::fake()->image('poster.jpg'),
+        ]));
+
+        // Foreign Owner/Admin and same-community Member remain forbidden on all event endpoints.
+        foreach ([$ownerB, $adminB, $memberA] as $unauthorized) {
+            $this->actingAs($unauthorized)->get(route('events.show', $eventA))->assertForbidden();
+            $this->actingAs($unauthorized)->get(route('events.edit', $eventA))->assertForbidden();
+            $this->actingAs($unauthorized)->put(route('events.update', $eventA), $this->eventData($communityA))->assertForbidden();
+            $this->actingAs($unauthorized)->patch(route('events.publish', $eventA))->assertForbidden();
+            $this->actingAs($unauthorized)->patch(route('events.cancel', $eventA))->assertForbidden();
+            $this->actingAs($unauthorized)->patch(route('events.complete', $eventA))->assertForbidden();
+            $this->actingAs($unauthorized)->delete(route('events.destroy', $eventA))->assertForbidden();
+            $this->actingAs($unauthorized)->get(route('events.poster', $eventA))->assertForbidden();
+        }
+
+        // Own-community Admin gets controlled domain validation errors on invalid transitions and can perform valid transitions.
+        $this->actingAs($adminA)->from(route('events.show', $eventA))
+            ->patch(route('events.complete', $eventA))
+            ->assertRedirect(route('events.show', $eventA))
+            ->assertSessionHasErrors(['status']);
+
+        $this->actingAs($adminA)->patch(route('events.publish', $eventA))
+            ->assertRedirect(route('events.show', $eventA));
+        $this->assertSame(EventStatus::Published, $eventA->refresh()->status);
+
+        // Super Admin retains global authority to perform valid lifecycle transitions across communities.
+        $this->actingAs($superAdmin)->patch(route('events.complete', $eventA))
+            ->assertRedirect(route('events.show', $eventA));
+        $this->assertSame(EventStatus::Completed, $eventA->refresh()->status);
+
+        // Even on terminal events, foreign Owner/Admin and Member remain 403 Forbidden (authorization runs before state checks).
+        foreach ([$ownerB, $adminB, $memberA] as $unauthorized) {
+            $this->actingAs($unauthorized)->get(route('events.edit', $eventA))->assertForbidden();
+            $this->actingAs($unauthorized)->patch(route('events.cancel', $eventA))->assertForbidden();
+            $this->actingAs($unauthorized)->delete(route('events.destroy', $eventA))->assertForbidden();
+        }
     }
 
     /** @return array<string, mixed> */

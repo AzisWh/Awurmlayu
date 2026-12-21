@@ -1,0 +1,90 @@
+import { apiRequest } from '../api/client';
+import type { ApiResponse, PaginatedResponse, RunningActivityDto } from '../types/api';
+
+export type ActivitySourceFilter = '' | 'gps' | 'gpx' | 'manual';
+
+export interface CreateActivityInput {
+  title: string;
+  notes?: string | null;
+  source: 'gps' | 'manual';
+  distance_meters: number;
+  moving_time_seconds: number;
+  elapsed_time_seconds: number;
+  elevation_gain_meters?: number | null;
+  starts_at: string;
+  timezone: string;
+  route_points?: [number, number][];
+  community_id?: number | null;
+}
+
+export interface ImportGpxInput {
+  uri: string;
+  name: string;
+  timezone: string;
+  communityId?: number | null;
+}
+
+export const activityService = {
+  async list(source: ActivitySourceFilter = ''): Promise<RunningActivityDto[]> {
+    const res = await apiRequest<PaginatedResponse<RunningActivityDto>>('/api/v1/activities', {
+      query: {
+        source: source || undefined,
+        per_page: 50,
+      },
+    });
+    return res.data;
+  },
+
+  async getDetail(activityId: number): Promise<RunningActivityDto> {
+    const res = await apiRequest<ApiResponse<RunningActivityDto>>(
+      `/api/v1/activities/${activityId}`,
+    );
+    return res.data;
+  },
+
+  async create(input: CreateActivityInput): Promise<RunningActivityDto> {
+    const res = await apiRequest<ApiResponse<RunningActivityDto>>('/api/v1/activities', {
+      method: 'POST',
+      body: input,
+    });
+    return res.data;
+  },
+
+  async importGpx(input: ImportGpxInput): Promise<RunningActivityDto> {
+    const fd = new FormData();
+    fd.append('file', {
+      uri: input.uri,
+      name: input.name,
+      type: 'application/gpx+xml',
+    } as unknown as Blob);
+    fd.append('timezone', input.timezone);
+    if (input.communityId) {
+      fd.append('community_id', String(input.communityId));
+    }
+
+    const res = await apiRequest<ApiResponse<RunningActivityDto>>('/api/v1/activities/import-gpx', {
+      method: 'POST',
+      formData: fd,
+    });
+    return res.data;
+  },
+
+  async linkCommunity(activityId: number, communityId: number | null): Promise<RunningActivityDto> {
+    const res = await apiRequest<ApiResponse<RunningActivityDto>>(
+      `/api/v1/activities/${activityId}/link`,
+      {
+        method: 'PATCH',
+        body: {
+          community_id: communityId,
+          running_schedule_id: null,
+          event_id: null,
+        },
+      },
+    );
+    return res.data;
+  },
+
+  async remove(activityId: number): Promise<void> {
+    await apiRequest(`/api/v1/activities/${activityId}`, { method: 'DELETE' });
+  },
+};

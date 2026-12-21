@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\RunningScheduleStatus;
 use App\Models\Community;
 use App\Models\RunningSchedule;
 use App\Models\User;
@@ -27,8 +26,7 @@ class RunningSchedulePolicy
 
     public function update(User $user, RunningSchedule $schedule): bool
     {
-        return Gate::forUser($user)->allows('view', $schedule->community)
-            && $schedule->status === RunningScheduleStatus::Scheduled;
+        return Gate::forUser($user)->allows('view', $schedule->community);
     }
 
     public function cancel(User $user, RunningSchedule $schedule): bool
@@ -36,11 +34,13 @@ class RunningSchedulePolicy
         return Gate::forUser($user)->allows('view', $schedule->community);
     }
 
+    public function complete(User $user, RunningSchedule $schedule): bool
+    {
+        return Gate::forUser($user)->allows('view', $schedule->community);
+    }
+
     public function delete(User $user, RunningSchedule $schedule): bool
     {
-        return Gate::forUser($user)->allows('view', $schedule->community)
-            && $schedule->recurring_schedule_id === null
-            && $schedule->status === RunningScheduleStatus::Scheduled
-            && $schedule->starts_at->isFuture();
+        return Gate::forUser($user)->allows('view', $schedule->community);
     }
 }

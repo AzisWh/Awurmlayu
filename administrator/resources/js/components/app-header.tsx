@@ -8,6 +8,7 @@ import {
     Repeat,
     Search,
     Ticket,
+    Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
@@ -54,6 +55,7 @@ const mainNavItems: NavItem[] = [
         href: dashboard(),
         icon: LayoutGrid,
     },
+    { title: 'Communities', href: '/communities', icon: Users },
     { title: 'Running Schedules', href: '/schedules', icon: CalendarDays },
     {
         title: 'Recurring Schedules',

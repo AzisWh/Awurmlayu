@@ -76,12 +76,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /** @return array<string, mixed> */
-    public function authorizationContext(bool $adminOnly = false): array
+    public function authorizationContext(bool $adminOnly = false, bool $activeOnly = false): array
     {
-        $memberships = $this->communityMemberships()->with('community:id,name');
+        $memberships = $this->communityMemberships()->with('community:id,name,archived_at');
 
         if ($adminOnly) {
             $memberships->whereIn('role', [CommunityRole::Owner->value, CommunityRole::Admin->value]);
+        }
+
+        if ($activeOnly) {
+            $memberships->whereHas('community', fn ($query) => $query->whereNull('archived_at'));
         }
 
         return [
@@ -91,7 +95,10 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
                 ->get()
                 ->map(fn (CommunityMembership $membership): array => [
                     'id' => $membership->id,
+                    'community_id' => $membership->community->id,
+                    'community_name' => $membership->community->name,
                     'role' => $membership->role->value,
+                    'joined_at' => $membership->created_at?->toIso8601String(),
                     'community' => [
                         'id' => $membership->community->id,
                         'name' => $membership->community->name,

@@ -1,7 +1,7 @@
 # Awurawurun — Setup and Testing Guide
 
-**Last reviewed:** 2026-12-14 (Phase 2.5.0 repository audit and design proposal)  
-Run commands from the Laravel project root (`administrator`). This guide follows the current checkout. The developer reports Phase 2.2 was completed and manually verified, but its CRUD implementation is absent from this checkout; its browser/API tests cannot be performed here. Phase 2.3 schedule functionality and Phase 2.4.0/2.4.1 event foundation and web management are present. Event mobile API, registration, attendance, and payments are not implemented.
+**Last reviewed:** 2026-12-17 (Mobile API Foundation & Community Discovery implemented and automated-verified; Insomnia guide updated)  
+Run commands from the Laravel project root (`administrator`). This guide follows the current checkout. Phase 2.2 Community & Member Management, live scoped Dashboard overview totals, Mobile API `/api/v1` (Auth, Community Discovery, Schedule & Recurring Schedule reads — 9 endpoints, see `docs/mobile-api-contract.md`), Phase 2.3 schedules, Phase 2.4.0/2.4.1 event foundation and web management, and the 2026-12-17 security/lifecycle authorization fix are present. Event registration, attendance, mobile event endpoints, Strava, GPS, and payments are not implemented.
 
 ## A. Prerequisites
 
@@ -332,61 +332,353 @@ Sign in as the seeded Owner or Admin. The sidebar/header should show **Running S
 | Cancel one generated occurrence  | Only that row changes to `cancelled`                        | NOT RUN         | Sibling/template unchanged.                                     |
 | Scheduler offline then resumed   | Forward horizon generated; missed past dates not backfilled | NOT RUN         | Start `schedule:work` locally or run command.                   |
 
-## G. Phase 2.3 Insomnia API testing
+## G. Mobile API Insomnia testing guide (`/api/v1`)
 
-Only four schedule read endpoints exist. Schedule write endpoints are intentionally not exposed over the mobile API in this milestone. Configure Insomnia with a Base Environment:
+This step-by-step guide covers all **9 implemented mobile API endpoints** (documented in `docs/mobile-api-contract.md`). Schedule write endpoints, event mobile endpoints, registration, and attendance are **not** implemented and must not be tested here.
+
+### G.1 Local environment setup
+
+1. Open a terminal in the Laravel application directory:
+
+```sh
+cd /Users/mymac/Dev/Awurun/administrator
+```
+
+2. Confirm `.env` exists and points to your local MySQL server (`APP_URL=http://localhost:8000`, `DB_CONNECTION=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=awurawurun`). Never overwrite `.env` or share secrets.
+3. Ensure your local MySQL server is running (for example via Homebrew `brew services start mysql` or your local MySQL app).
+4. Verify migrations non-destructively (all 13 migrations should show `Ran`; run `php artisan migrate` only if any show `Pending` — **never** run `migrate:fresh` or `db:wipe`):
+
+```sh
+php artisan migrate:status
+php artisan migrate
+```
+
+5. Seed the demo Owner and Admin accounts if they are not already present (idempotent, non-destructive):
+
+```sh
+php artisan db:seed
+```
+
+Seeded local credentials:
+
+| Role  | Email                   | Password            |
+| ----- | ----------------------- | ------------------- |
+| Owner | `owner@awurawurun.test` | `OwnerPassword123!` |
+| Admin | `admin@awurawurun.test` | `AdminPassword123!` |
+
+6. Start the Laravel server on port `8000`:
+
+```sh
+php artisan serve
+```
+
+Expected output: `Server running on [http://127.0.0.1:8000]`. Keep this terminal running while testing in Insomnia.
+
+### G.2 Insomnia collection & Base Environment setup
+
+1. Open **Insomnia** and click **Create** → **Request Collection** → name it `Awurawurun Mobile API v1`.
+2. In the left sidebar, click **Manage Environments** (or `Cmd+E` / `Ctrl+E`) and edit **Base Environment**.
+3. Paste the following JSON into **Base Environment** and click **Done**:
 
 ```json
 {
     "base_url": "http://localhost:8000/api/v1",
-    "token": ""
+    "token": "",
+    "community_id": "",
+    "other_community_id": "",
+    "schedule_id": "",
+    "recurring_schedule_id": ""
 }
 ```
 
-Use `Accept: application/json`. Protected requests also need `Authorization: Bearer {{ token }}`. Obtain a token using the existing API login endpoint:
+4. When creating requests in Insomnia:
+    - Reference variables using double curly braces, e.g. `{{ _.base_url }}/communities` (Insomnia also supports `{{ base_url }}` depending on version — type `{{` and pick the variable from Insomnia's autocomplete popup).
+    - On **every** request, open the **Headers** tab and add `Accept` = `application/json`.
+    - On protected requests, open the **Auth** tab, choose **Bearer Token**, and set **Token** to `{{ _.token }}` (or add header `Authorization` = `Bearer {{ _.token }}`).
+    - After logging in (Request 1 below), copy the plaintext string from `data.token` into `token` inside **Base Environment**.
 
-- `POST {{ base_url }}/auth/login`
-- Headers: `Accept: application/json`, `Content-Type: application/json`
-- Body:
+### G.3 Authentication test sequence (run in order)
+
+#### Request 1 — Login
+
+- **Method & URL:** `POST {{ _.base_url }}/auth/login`
+- **Auth:** None
+- **Headers:**
+    - `Accept: application/json`
+    - `Content-Type: application/json`
+- **Body (JSON):**
 
 ```json
 {
-    "email": "admin@awurawurun.test",
-    "password": "AdminPassword123!",
-    "device_name": "Insomnia local test"
+    "email": "owner@awurawurun.test",
+    "password": "OwnerPassword123!",
+    "device_name": "Insomnia Local Test"
 }
 ```
 
-Expected `200` with `success: true`, `data.user`, and `data.token`. Store the plaintext token in the Insomnia `token` variable; Sanctum stores only its hash. The Owner demo account can also be used.
+- **Expected status:** `200 OK`
+- **Expected response:** JSON with `"success": true`, `"message": "Login successful"`, `"data.user"` (including `community_memberships`), and `"data.token"` (format `<id>|<plaintext>`). No `password` or secret fields appear.
+- **Next step:** Copy the full `"data.token"` string (including `<id>|`) into your Insomnia Base Environment `"token"` variable.
 
-### Existing schedule API routes
+#### Request 2 — Current User (`/me`)
 
-| Method / URL                                             | Auth and headers                                 | Query/body                                                                                                                                    | Expected                                                                                                                                 |
-| -------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET {{ base_url }}/communities/1/schedules`             | Sanctum bearer token; `Accept: application/json` | Optional `from=YYYY-MM-DD`, `to=YYYY-MM-DD`, `status=scheduled\|cancelled\|completed`, `period=upcoming\|past\|all`, `search=title`, `page=1` | `200`, `success: true`, paginated `data` and pagination metadata. Community `1` must be an existing community the token user can access. |
-| `GET {{ base_url }}/communities/1/schedules/10`          | Same                                             | No body; schedule `10` must belong to community `1`.                                                                                          | `200` schedule resource; mismatched schedule/community `404`.                                                                            |
-| `GET {{ base_url }}/communities/1/recurring-schedules`   | Same                                             | Optional `active=0\|1`, `search=title`, `page=1`.                                                                                             | `200` paginated templates. Members see active templates only; Owner/Admin/Super Admin may see inactive.                                  |
-| `GET {{ base_url }}/communities/1/recurring-schedules/5` | Same                                             | No body; template `5` must belong to community `1`.                                                                                           | `200`; inactive template is hidden from Member as `404`.                                                                                 |
+- **Method & URL:** `GET {{ _.base_url }}/me`
+- **Auth:** Bearer Token `{{ _.token }}`
+- **Headers:** `Accept: application/json`
+- **Expected status:** `200 OK`
+- **Verify:** `"success": true`, `"message": "Profile retrieved"`, `"data.user"` contains `id`, `name`, `email`, `is_super_admin`, `global_role`, and `community_memberships` with `community_id`, `community_name`, `role`, `joined_at`, and `community: { id, name }`. Archived communities are excluded and no sensitive fields (`password`, `two_factor_secret`, tokens) are returned.
 
-IDs `1`, `10`, and `5` above are examples. Use IDs in your local database. No request body is used for these reads.
+#### Request 3 — Logout
 
-### API negative cases
+- **Method & URL:** `POST {{ _.base_url }}/auth/logout`
+- **Auth:** Bearer Token `{{ _.token }}`
+- **Headers:** `Accept: application/json`
+- **Expected status:** `200 OK`
+- **Expected response:** `{"success": true, "message": "Logout successful", "data": null}`
+- **Behavior:** Only the token sent in this header is deleted from `personal_access_tokens`; tokens issued to other devices remain valid.
 
-| Request                                                                 | Expected result                                                             | Actual result             | Status      |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------- | ----------- |
-| Omit bearer token on a schedule GET                                     | `401`, `success: false`, message `Unauthenticated`.                         | Not exercised in Insomnia | **NOT RUN** |
-| Use invalid/revoked token                                               | `401`, same JSON error envelope.                                            | Not exercised in Insomnia | **NOT RUN** |
-| Member requests another community’s schedule collection                 | `403`, message `Forbidden`.                                                 | Not exercised in Insomnia | **NOT RUN** |
-| Request a schedule ID that belongs to a different community in the path | `404`, message `Not found`.                                                 | Not exercised in Insomnia | **NOT RUN** |
-| Member requests inactive recurring template                             | `404`, message `Not found`.                                                 | Not exercised in Insomnia | **NOT RUN** |
-| Send `POST` to a schedule collection URL                                | `405`, message `Method not allowed`; schedule write API is not implemented. | Not exercised in Insomnia | **NOT RUN** |
-| Invalid filter date or status                                           | `422`, `success: false`, validation field errors.                           | Not exercised in Insomnia | **NOT RUN** |
+#### Request 4 — Verify Token Revocation
+
+- **Method & URL:** Repeat `GET {{ _.base_url }}/me` with the **same revoked token** still in `{{ _.token }}`.
+- **Expected status:** `401 Unauthorized`
+- **Expected response:** `{"success": false, "message": "Unauthenticated", "errors": null}`
+- **Next step:** Run **Request 1 (Login)** again and paste the new token into `{{ _.token }}` before running Community and Schedule requests below.
+
+### G.4 Community Discovery API tests
+
+#### Request 5 — List My Communities
+
+- **Method & URL:** `GET {{ _.base_url }}/communities`
+- **Auth:** Bearer Token `{{ _.token }}`
+- **Headers:** `Accept: application/json`
+- **Optional Query Parameters:**
+    - `search` — partial match on community name (e.g. `search=Demo`)
+    - `page` — page number (`>= 1`)
+    - `per_page` — page size (`1`–`50`, default `15`)
+- **Expected status:** `200 OK`
+- **Example success response:**
+
+```json
+{
+    "data": [
+        {
+            "id": 1,
+            "name": "Awurawurun Demo Community",
+            "description": null,
+            "members_count": 3,
+            "membership": {
+                "role": "owner",
+                "joined_at": "2026-12-12T12:24:30+00:00"
+            },
+            "created_at": "2026-12-12T12:24:30+00:00",
+            "updated_at": "2026-12-12T12:24:30+00:00"
+        }
+    ],
+    "links": {
+        "first": "http://localhost:8000/api/v1/communities?page=1",
+        "last": "http://localhost:8000/api/v1/communities?page=1",
+        "prev": null,
+        "next": null
+    },
+    "meta": {
+        "current_page": 1,
+        "per_page": 15,
+        "total": 1
+    },
+    "success": true,
+    "message": "Communities retrieved."
+}
+```
+
+- **Verify:** Only active communities the user belongs to appear (archived communities are omitted); `membership.role` and `membership.joined_at` match the user's membership; no private data of other users is exposed.
+- **Expected errors:** `401` without valid token; `422` for `per_page=51` or `page=0`; `405` on `POST {{ _.base_url }}/communities`.
+- **Next step:** Copy `data[0].id` (e.g. `1`) into your Insomnia Base Environment `"community_id"` variable.
+
+#### Request 6 — Community Details
+
+- **Method & URL:** `GET {{ _.base_url }}/communities/{{ _.community_id }}`
+- **Auth:** Bearer Token `{{ _.token }}`
+- **Headers:** `Accept: application/json`
+- **Expected status:** `200 OK`
+- **Example success response:**
+
+```json
+{
+    "data": {
+        "id": 1,
+        "name": "Awurawurun Demo Community",
+        "description": null,
+        "members_count": 3,
+        "membership": {
+            "role": "owner",
+            "joined_at": "2026-12-12T12:24:30+00:00"
+        },
+        "created_at": "2026-12-12T12:24:30+00:00",
+        "updated_at": "2026-12-12T12:24:30+00:00"
+    },
+    "success": true,
+    "message": "Community retrieved."
+}
+```
+
+- **Verify:** Community details, `members_count`, and `membership` match the selected community.
+- **Expected errors:** `401` without valid token; `403` for a community you do not belong to; `404` for a non-existent or archived community ID.
+
+### G.5 Running Schedule & Recurring Schedule API tests
+
+All four endpoints require `Accept: application/json` and `Authorization: Bearer {{ _.token }}`. No request body is used; write methods (`POST`/`PUT`/`PATCH`/`DELETE`) return `405 Method not allowed`.
+
+#### Request 7 — List Community Running Schedules
+
+- **Method & URL:** `GET {{ _.base_url }}/communities/{{ _.community_id }}/schedules`
+- **Supported Query Parameters:**
+    - `from` (`YYYY-MM-DD`) and `to` (`YYYY-MM-DD`, must be `>= from`)
+    - `status` (`scheduled` | `cancelled` | `completed`)
+    - `period` (`upcoming` | `past` | `all`)
+    - `search` (partial match on schedule title, max 100 chars)
+    - `page` (`>= 1`; fixed `20` items per page)
+- **Expected status:** `200 OK` with `"success": true`, `"message": "Schedules retrieved."`, paginated `data`, `links`, and `meta`.
+- **Next step:** Copy a schedule's `id` from `data[0].id` into Base Environment `"schedule_id"`.
+
+#### Request 8 — Running Schedule Detail
+
+- **Method & URL:** `GET {{ _.base_url }}/communities/{{ _.community_id }}/schedules/{{ _.schedule_id }}`
+- **Expected status:** `200 OK` with `"success": true`, `"message": "Schedule retrieved."`, and single schedule object under `data`.
+
+#### Request 9 — List Community Recurring Schedules
+
+- **Method & URL:** `GET {{ _.base_url }}/communities/{{ _.community_id }}/recurring-schedules`
+- **Supported Query Parameters:**
+    - `active` (`0` | `1` — honored for Owner/Admin/Super Admin; ignored for Member, who always sees active templates only)
+    - `search` (partial match on template title, max 100 chars)
+    - `page` (`>= 1`; fixed `20` items per page)
+- **Expected status:** `200 OK` with `"success": true`, `"message": "Recurring schedules retrieved."`, paginated `data`, `links`, and `meta`.
+- **Next step:** Copy a template's `id` from `data[0].id` into Base Environment `"recurring_schedule_id"`.
+
+#### Request 10 — Recurring Schedule Detail
+
+- **Method & URL:** `GET {{ _.base_url }}/communities/{{ _.community_id }}/recurring-schedules/{{ _.recurring_schedule_id }}`
+- **Expected status:** `200 OK` with `"success": true`, `"message": "Recurring schedule retrieved."`, and single recurring template object under `data`.
+
+### G.6 Role-based authorization & negative tests
+
+#### Safe local test-account setup (non-destructive Tinker)
+
+`RoleDemoSeeder` seeds `owner@awurawurun.test` and `admin@awurawurun.test` in Community #1 only. To test Member, Unassigned, and cross-community isolation locally without touching production data, run:
+
+```sh
+php artisan tinker
+```
+
+```php
+use App\Enums\CommunityRole;
+use App\Models\Community;
+use App\Models\User;
+use App\Services\CommunityMembershipService;
+
+$community1 = Community::where('name', 'Awurawurun Demo Community')->firstOrFail();
+
+$member = User::updateOrCreate(
+    ['email' => 'member@awurawurun.test'],
+    ['name' => 'Demo Member', 'password' => 'MemberPassword123!', 'email_verified_at' => now()]
+);
+$member->forceFill(['is_super_admin' => false])->save();
+$community1->memberships()->updateOrCreate(['user_id' => $member->id], ['role' => CommunityRole::Member]);
+
+$unassigned = User::updateOrCreate(
+    ['email' => 'unassigned@awurawurun.test'],
+    ['name' => 'Unassigned Runner', 'password' => 'UnassignedPassword123!', 'email_verified_at' => now()]
+);
+$unassigned->forceFill(['is_super_admin' => false])->save();
+
+$owner2 = User::updateOrCreate(
+    ['email' => 'owner2@awurawurun.test'],
+    ['name' => 'Second Community Owner', 'password' => 'Owner2Password123!', 'email_verified_at' => now()]
+);
+$owner2->forceFill(['is_super_admin' => false])->save();
+
+$community2 = Community::where('name', 'Coastal QA Community')->first()
+    ?? app(CommunityMembershipService::class)->createCommunity('Coastal QA Community', $owner2);
+
+echo "Community #1 ID: {$community1->id}, Community #2 ID: {$community2->id}\n";
+```
+
+Store Community #2's ID in Insomnia's `"other_community_id"` variable. Switch tokens by re-running **Request 1 (Login)** with each account (`owner@awurawurun.test`, `admin@awurawurun.test`, `member@awurawurun.test`, `unassigned@awurawurun.test`) and pasting the new token into `"token"`.
+
+#### Status code distinction (`401` vs `403` vs `404`)
+
+- **`401 Unauthorized`:** Missing, malformed, or revoked bearer token (or wrong login credentials).
+- **`403 Forbidden`:** Valid token, but the user does not belong to the target community in the URL (cross-community or unassigned access).
+- **`404 Not found`:** Valid token and authorized community, but the resource does not exist, the community is archived, the schedule ID belongs to a different community, or a Member requested an inactive recurring template.
+
+#### Negative & role scenarios
+
+| Scenario                                    | Token / Setup                                | Request                                                                   | Expected status & body                               | Status      |
+| ------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------- | ----------- |
+| Missing token                               | Auth = None                                  | `GET {{ _.base_url }}/communities`                                        | `401`, `message: "Unauthenticated"`                  | **NOT RUN** |
+| Invalid or revoked token                    | `token = "bad-token"`                        | `GET {{ _.base_url }}/me`                                                 | `401`, `message: "Unauthenticated"`                  | **NOT RUN** |
+| Wrong password on login                     | Public                                       | `POST {{ _.base_url }}/auth/login`                                        | `401`, `message: "Invalid credentials"`              | **NOT RUN** |
+| Missing login fields                        | Public, body `{}`                            | `POST {{ _.base_url }}/auth/login`                                        | `422`, errors for `email`, `password`, `device_name` | **NOT RUN** |
+| Login throttling                            | 6 failed logins in 1 min                     | `POST {{ _.base_url }}/auth/login`                                        | `429`, `message: "Too Many Attempts."`               | **NOT RUN** |
+| Unassigned user lists communities           | `unassigned@awurawurun.test`                 | `GET {{ _.base_url }}/communities`                                        | `200`, empty `data: []`, `meta.total: 0`             | **NOT RUN** |
+| Unassigned user opens community             | `unassigned@awurawurun.test`                 | `GET {{ _.base_url }}/communities/{{ _.community_id }}`                   | `403`, `message: "Forbidden"`                        | **NOT RUN** |
+| Member reads own community & schedules      | `member@awurawurun.test`                     | `GET /communities/{{ _.community_id }}` & `/schedules`                    | `200` with `membership.role: "member"`               | **NOT RUN** |
+| Member cross-community isolation            | `member@awurawurun.test`                     | `GET /communities/{{ _.other_community_id }}` & `/schedules`              | `403`, `message: "Forbidden"`                        | **NOT RUN** |
+| Cross-community schedule ID substitution    | `owner@awurawurun.test`                      | `GET /communities/{{ _.community_id }}/schedules/<community2ScheduleId>`  | `404`, `message: "Not found"`                        | **NOT RUN** |
+| Member requests inactive recurring template | `member@awurawurun.test`                     | `GET /communities/{{ _.community_id }}/recurring-schedules/<inactiveId>`  | `404`, `message: "Not found"`                        | **NOT RUN** |
+| Archived community hidden from mobile API   | Owner token after archiving a test community | `GET /communities` (omitted) & `GET /communities/<archivedId>`            | Excluded from list; `404` on detail & schedules      | **NOT RUN** |
+| Invalid pagination / filter params          | Any valid token                              | `GET /communities?per_page=51` or `/schedules?status=bad`                 | `422`, `message: "Validation failed"`                | **NOT RUN** |
+| Unsupported write method                    | Any valid token                              | `POST /communities` or `POST /communities/{{ _.community_id }}/schedules` | `405`, `message: "Method not allowed"`               | **NOT RUN** |
+
+### G.7 Insomnia manual test checklist
+
+Mark each box only after executing the request in Insomnia (current status for all manual items: **NOT RUN**):
+
+#### Authentication
+
+- [ ] (`NOT RUN`) `POST /auth/login` succeeds (`200`) and returns `data.user` + plaintext `data.token`
+- [ ] (`NOT RUN`) `POST /auth/login` rejects invalid credentials (`401`) and missing fields (`422`)
+- [ ] (`NOT RUN`) `POST /auth/login` throttles on the 6th rapid attempt (`429`)
+- [ ] (`NOT RUN`) `GET /me` returns safe profile & active `community_memberships` (`200`)
+- [ ] (`NOT RUN`) `GET /me` rejects missing/invalid token (`401`)
+
+#### Community discovery
+
+- [ ] (`NOT RUN`) `GET /communities` returns only authenticated user's active communities with `membership.role` and `joined_at`
+- [ ] (`NOT RUN`) `GET /communities` excludes archived communities and supports `search`, `page`, and `per_page`
+- [ ] (`NOT RUN`) `GET /communities/{{ _.community_id }}` returns community details (`200`) for active member
+
+#### Schedule retrieval
+
+- [ ] (`NOT RUN`) `GET /communities/{{ _.community_id }}/schedules` returns paginated schedules (`200`)
+- [ ] (`NOT RUN`) `GET /communities/{{ _.community_id }}/schedules/{{ _.schedule_id }}` returns schedule details (`200`)
+
+#### Recurring schedule retrieval
+
+- [ ] (`NOT RUN`) `GET /communities/{{ _.community_id }}/recurring-schedules` returns paginated templates (`200`)
+- [ ] (`NOT RUN`) `GET /communities/{{ _.community_id }}/recurring-schedules/{{ _.recurring_schedule_id }}` returns template details (`200`)
+- [ ] (`NOT RUN`) Member receives active recurring templates only (`404` for inactive); Owner/Admin sees both
+
+#### Pagination and filtering
+
+- [ ] (`NOT RUN`) Community `per_page=1` / `page=2` and invalid `per_page=51` (`422`) behave as documented
+- [ ] (`NOT RUN`) Schedule `from`, `to`, `status`, `period`, `search`, and invalid `status=bad` (`422`) behave as documented
+
+#### Role authorization & cross-community isolation
+
+- [ ] (`NOT RUN`) Owner, Admin, and Member tokens all access their own active community & schedules
+- [ ] (`NOT RUN`) Unassigned user gets empty `GET /communities` (`200`) and `403` on community detail/schedules
+- [ ] (`NOT RUN`) Foreign community ID returns `403`; mismatched schedule ID under valid community returns `404`
+- [ ] (`NOT RUN`) Unsupported write calls (`POST`) return `405`
+
+#### Logout and token revocation
+
+- [ ] (`NOT RUN`) `POST /auth/logout` returns `200` and revokes the current token
+- [ ] (`NOT RUN`) Reusing the revoked token on `GET /me` returns `401`, while a second device token stays valid
 
 ## H. Phase 2.2 and cross-community status
 
-The checkout contains `Community`, `CommunityMembership`, `CommunityPolicy`, and `CommunityMembershipService`, but no Community CRUD/member-management controllers, routes, pages, or Phase 2.2 tests. The developer reports Phase 2.2 completion/manual verification from another state; restore that implementation or verify the intended checkout before testing those workflows. No actual Phase 2.2 URLs or Insomnia calls can be provided based on this source.
-
-Automated Phase 2.1 policies can be checked using `tests/Feature/Authorization/RoleAuthorizationTest.php`. For Phase 2.3, schedule feature tests verify role scoping directly. Before browser/Insomnia cross-community checks, ensure two communities and different Owner/Admin memberships exist; never change the only Owner in a shared database.
+Phase 2.2 Community & Member Management is implemented in this checkout as of 2026-12-17 (see Section O below for web QA scenarios and Section G above for Mobile API community discovery tests). Automated Phase 2.1 policies (`tests/Feature/Authorization/RoleAuthorizationTest.php`), Phase 2.2 management (`tests/Feature/CommunityManagementTest.php`), Phase 2.3 schedules (`tests/Feature/ScheduleManagementTest.php`), and Mobile API discovery (`tests/Feature/Api/V1/CommunityDiscoveryApiTest.php`) all pass.
 
 ## I. Troubleshooting and limitations
 
@@ -399,7 +691,6 @@ Automated Phase 2.1 policies can be checked using `tests/Feature/Authorization/R
 - **Build warning:** missing optional `fontaine` only warns during current build.
 - **Authentication/session issue:** use a browser host matching `APP_URL`, allow cookies, and use browser sessions for Fortify. Insomnia uses Sanctum bearer tokens.
 - **Email not received:** with `MAIL_MAILER=log`, inspect `storage/logs/laravel.log`; external email is not sent.
-- **Phase 2.2 community UI missing:** expected in this checkout; it must be restored or implemented separately.
 
 ## J. Results checklist
 
@@ -624,3 +915,105 @@ Using the already-running local app in Safari as Demo Admin, `/events` loaded an
 6. Should check-in remain available after marking the event Completed? Proposed default: yes, to allow attendance reconciliation; deny for Draft/Cancelled events.
 
 No Phase 2.5.0 behavior checks were possible because this task remains an audit/design approval gate. The checks above cover existing modules only. Approval of the design and listed policy decisions is required before adding migrations, models, services, or phase-specific tests.
+
+## N. Security & lifecycle authorization audit fix checks (2026-12-17)
+
+This change removes the global `Gate::before` Super Admin bypass from `AppServiceProvider`, scopes Super Admin community authority explicitly to `CommunityPolicy::before()`, separates role/community authorization (Policies) from domain-state validation (Models + Services), and handles invalid lifecycle transitions with controlled validation errors rather than uncaught `DomainException` HTTP 500s. No database schema changes were made.
+
+### Automated scenarios verified (2026-12-17)
+
+| Scenario                                                                                                   | Expected result                                                                                                                                                                                      | Actual result                                                | Status   |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------- |
+| Super Admin on Draft/Published/Cancelled/Completed events                                                  | UI `can_*` flags match lifecycle state; invalid transitions/edits/deletes redirect with controlled `status`/`poster`/`event` validation errors (never HTTP 500); terminal records & posters retained | Passed in `EventManagementTest`                              | **PASS** |
+| Super Admin on Cancelled/Completed/past/recurring running schedules                                        | `can_delete` is `false`; `/edit` redirects to show with `status` error; invalid update/cancel/complete/delete return controlled validation errors; valid future one-time schedule deletion succeeds  | Passed in `ScheduleManagementTest`                           | **PASS** |
+| Owner & Admin invalid lifecycle actions in own community                                                   | Authorized by role policy, rejected by domain-state service with controlled `status`/`event`/`schedule` validation errors; record unchanged                                                          | Passed in `EventManagementTest` and `ScheduleManagementTest` | **PASS** |
+| Foreign-community Owner/Admin & same-community Member on events and schedules (including terminal records) | `403 Forbidden` on all view/edit/update/lifecycle/delete/poster routes (authorization enforced before state checks)                                                                                  | Passed in `EventManagementTest` and `ScheduleManagementTest` | **PASS** |
+| Super Admin global community authority vs unrelated gates                                                  | Super Admin allowed on `access-dashboard` and all `CommunityPolicy` abilities; denied on unrelated non-community gate returning `false`                                                              | Passed in `RoleAuthorizationTest`                            | **PASS** |
+
+### Automated command results (2026-12-17)
+
+| Check                          | Command                                                                                                                                                                                                 | Status   | Actual result                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------ |
+| Focused auth & lifecycle suite | `php artisan test --compact tests/Feature/Authorization/RoleAuthorizationTest.php tests/Feature/EventFoundationTest.php tests/Feature/EventManagementTest.php tests/Feature/ScheduleManagementTest.php` | **PASS** | 64 passed, 599 assertions (`1.18s`)                    |
+| Full Laravel test suite        | `php artisan test --compact`                                                                                                                                                                            | **PASS** | 111 passed, 790 assertions (`2.68s`)                   |
+| Pint                           | `vendor/bin/pint --test`                                                                                                                                                                                | **PASS** | 0 formatting issues                                    |
+| PHPStan                        | `vendor/bin/phpstan analyse --debug --memory-limit=1G`                                                                                                                                                  | **PASS** | Level 7, 0 errors                                      |
+| Frontend format & lint         | `npm run check`                                                                                                                                                                                         | **PASS** | 89 formatted files, 79 linted files, 0 warnings/errors |
+| TypeScript                     | `npm run types:check`                                                                                                                                                                                   | **PASS** | 0 errors                                               |
+| Production build               | `npm run build`                                                                                                                                                                                         | **PASS** | Built in `907ms` (optional `fontaine` warning only)    |
+
+### Manual verification status
+
+Developer reported on 2026-12-17 that manual browser QA for the security and lifecycle authorization fix was completed, without providing scenario-level pass/fail output or defect notes. Per verification standards (never fabricate test results), individual rows below remain **REPORTED COMPLETE — SCENARIO DETAILS PENDING** until exact passed/failed outcomes are supplied:
+
+| Scenario                                                                                                      | Status              | Notes                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. Super Admin events lifecycle & terminal-state enforcement (`/events`, `/events/{id}`, `/events/{id}/edit`) | **PENDING DETAILS** | Developer reported QA complete on 2026-12-17; specific pass/fail details not yet provided.                                                                     |
+| B. Super Admin running schedules lifecycle & `schedules/show.tsx` error banner                                | **PENDING DETAILS** | Developer reported QA complete on 2026-12-17; specific pass/fail details not yet provided.                                                                     |
+| C. Owner & Admin own-community lifecycle errors and cross-community `403` isolation                           | **PENDING DETAILS** | Developer reported QA complete on 2026-12-17; local MySQL currently shows only 1 community (`Awurawurun Demo Community`) and no Super Admin account persisted. |
+| D. Member dashboard & admin route `403` denial                                                                | **PENDING DETAILS** | Developer reported QA complete on 2026-12-17; specific pass/fail details not yet provided.                                                                     |
+| E. Light/dark theme and modal dismissal spot-check                                                            | **PENDING DETAILS** | Developer reported QA complete on 2026-12-17; specific pass/fail details not yet provided.                                                                     |
+
+## O. Phase 2.2 Community & Member Management + Dashboard Overview checks (2026-12-17)
+
+Phase 2.2 adds Administrator web Community CRUD, archive/restore, safe history-preserving deletion, and Community Member Management (add by email, role change, removal, search, role filter, pagination), plus live authorization-scoped overview boxes and a per-community breakdown table on `/dashboard`. There are no new mobile API endpoints in this milestone.
+
+### Setup requirements before local browser QA
+
+1. Local MySQL migration status: `2026_12_17_000000_add_management_columns_to_communities_table` has already been applied to `awurawurun` (`[6] Ran`; all 13 migrations `Ran`). Verify anytime with `php artisan migrate:status`. Never use `migrate:fresh` or `db:wipe`.
+
+2. Start Laravel (`php artisan serve`) and Vite (`npm run dev`).
+3. Ensure local test accounts exist: Demo Owner (`owner@awurawurun.test` / `OwnerPassword123!`), Demo Admin (`admin@awurawurun.test` / `AdminPassword123!`), plus a local Super Admin, an unassigned registered runner account for add-member tests, a Member account, and a second community with a foreign Owner/Admin created via Tinker.
+
+### Automated test & quality results (2026-12-17)
+
+| Check                                    | Command                                                                      | Status   | Actual result                                          |
+| ---------------------------------------- | ---------------------------------------------------------------------------- | -------- | ------------------------------------------------------ |
+| Phase 2.2 feature tests                  | `php artisan test --compact tests/Feature/CommunityManagementTest.php`       | **PASS** | 9 passed, 203 assertions (`495ms`)                     |
+| Dashboard feature tests                  | `php artisan test --compact tests/Feature/DashboardTest.php`                 | **PASS** | 5 passed, 62 assertions (`314ms`)                      |
+| Full Laravel test suite                  | `php artisan test --compact`                                                 | **PASS** | 121 passed, 1048 assertions (`3.09s`)                  |
+| Pint                                     | `vendor/bin/pint --test`                                                     | **PASS** | 0 formatting issues                                    |
+| PHPStan                                  | `vendor/bin/phpstan analyse --debug --memory-limit=1G`                       | **PASS** | Level 7, 0 errors                                      |
+| Frontend format & lint                   | `npm run check`                                                              | **PASS** | 93 formatted files, 83 linted files, 0 warnings/errors |
+| TypeScript                               | `npm run types:check`                                                        | **PASS** | 0 errors                                               |
+| Production build                         | `npm run build`                                                              | **PASS** | Built in `903ms` (optional `fontaine` warning only)    |
+| Community route registration             | `php artisan route:list --path=communities`                                  | **PASS** | 11 web routes + 4 existing schedule API reads          |
+| Disposable SQLite migration up/down      | Temp SQLite `migrate` → `migrate:rollback --step=1` → `migrate`              | **PASS** | Clean up/down/up; temp file deleted                    |
+| Disposable MySQL 9.6.0 migration up/down | Temp `awurawurun_phase22_verify` `migrate` → `rollback --step=1` → `migrate` | **PASS** | Clean up/down/up; temp DB dropped                      |
+| Local MySQL (`awurawurun`) migration     | `php artisan migrate` & `php artisan migrate:status`                         | **PASS** | All 13 migrations `Ran` (`2026_12_17_000000` batch 6)  |
+
+### Manual browser QA scenarios — Community CRUD & Member Management
+
+| Scenario                                       | Steps                                                                                                                                                                                   | Expected result                                                                                                                                                                        | Status      |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| Navigation & scoped listing                    | Sign in as Owner, Admin, and Super Admin; click **Communities** in sidebar/header                                                                                                       | Super Admin sees all communities; Owner/Admin see only communities where they hold Owner/Admin role; **Create community** button visible to Owner & Super Admin, hidden for Admin-only | **NOT RUN** |
+| Create community                               | As Owner or Super Admin, click **Create community**, submit valid name + optional description                                                                                           | Dialog closes, success toast appears, community appears in list with `Active` badge and creator listed as `Owner`                                                                      | **NOT RUN** |
+| Filter & search communities                    | Filter by community name and `Active` / `Archived` status, then click **Reset**                                                                                                         | List narrows accurately; empty filter shows clear empty state; Reset restores full list                                                                                                | **NOT RUN** |
+| Edit community                                 | As Owner or Super Admin, open `/communities/{id}`, click **Edit**, update name/description, save                                                                                        | Redirects to `/communities/{id}` with success toast and updated values; Admin does not see Edit and gets `403` on `/communities/{id}/edit`                                             | **NOT RUN** |
+| Archive & restore community                    | As Owner or Super Admin, click **Archive community**; verify Edit/Add member/Role controls lock and `/communities/{id}/edit` redirects with `status` error; click **Restore community** | Status toggles to `Archived` (preserving all schedules/events/members) and restores cleanly to `Active`; Admin gets `403`                                                              | **NOT RUN** |
+| Safe deletion vs history protection            | Create an empty community and click **Delete community**; inspect a community with schedules/events                                                                                     | Empty community deletes cleanly with toast; community with schedules/events hides Delete button and direct `DELETE` returns controlled error preserving records                        | **NOT RUN** |
+| Add existing member, unknown email & duplicate | As Owner/Admin on active community, open **Add member**, submit unknown email, then existing user email, then same email again                                                          | Unknown email shows inline validation error; valid email adds member with toast; duplicate email shows inline error                                                                    | **NOT RUN** |
+| Role changes & Admin Owner-restriction         | As Admin, verify role dropdown only offers `Admin`/`Member` and Owner rows are protected; change Member ↔ Admin; as Owner/Super Admin, promote a user to `Owner`                        | Admin can manage Admin/Member only; Owner/Super Admin can promote/demote/remove secondary Owners                                                                                       | **NOT RUN** |
+| Last Owner protection                          | On a community with a single Owner, inspect Owner row and attempt demotion/removal (even as Super Admin)                                                                                | Owner row displays `Last owner` / `Protected`; backend rejects any direct demotion or removal with controlled `member` error                                                           | **NOT RUN** |
+| Member search, filter & pagination             | Search member by name/email, filter by role (`Owner`/`Admin`/`Member`), paginate when >15 members                                                                                       | Member table updates accurately and preserves query params across pages                                                                                                                | **NOT RUN** |
+| Cross-community & Member denial                | As foreign Owner/Admin, open another community's `/communities/{id}` or `/edit`; as Member, open `/communities`                                                                         | All unauthorized requests return `403 Forbidden`                                                                                                                                       | **NOT RUN** |
+| Responsive layout & light/dark themes          | Toggle Light and Dark modes and narrow viewport to mobile width on `/communities`, `/communities/{id}`, and `/communities/{id}/edit`                                                    | Readable contrast, usable tables/forms/dialogs, Escape closes idle modals, no horizontal page overflow                                                                                 | **NOT RUN** |
+| Dashboard overview boxes & community breakdown | Open `/dashboard` as Owner, Admin, and Super Admin; verify Communities, Running Schedules, Recurring Schedules, and Events totals + breakdown links                                     | Totals match actual scoped DB counts (Super Admin sees all communities; Owner/Admin see only assigned communities); clicking each box link navigates to its matching module            | **NOT RUN** |
+
+## P. Mobile API Foundation & Community Discovery checks (2026-12-17)
+
+Adds `GET /api/v1/communities` and `GET /api/v1/communities/{community}`, enriches `/api/v1/me` membership context (`community_id`, `community_name`, `joined_at`, excluding archived communities), enforces archived-community `404` hiding consistently across all `/api/v1/communities/{community}*` endpoints (after `CommunityPolicy::viewMobile` `403` authorization), and publishes `docs/mobile-api-contract.md` plus the executable Insomnia guide in Section G. No database migrations were added.
+
+### Automated verification results (2026-12-17)
+
+| Check                    | Command                                                                                                              | Status      | Actual result                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------- |
+| Registered API routes    | `php artisan route:list --path=api`                                                                                  | **PASS**    | 9 routes under `/api/v1` (3 auth, 2 community discovery, 4 schedule reads) |
+| Focused Mobile API suite | `php artisan test --compact tests/Feature/Api/V1/AuthApiTest.php tests/Feature/Api/V1/CommunityDiscoveryApiTest.php` | **PASS**    | 15 passed, 219 assertions (`420ms`)                                        |
+| Full Laravel test suite  | `php artisan test --compact`                                                                                         | **PASS**    | 128 passed, 1219 assertions (`3.23s`)                                      |
+| Pint                     | `vendor/bin/pint --test`                                                                                             | **PASS**    | 0 formatting issues                                                        |
+| PHPStan                  | `vendor/bin/phpstan analyse --debug --memory-limit=1G`                                                               | **PASS**    | Level 7, 0 errors                                                          |
+| Frontend format & lint   | `npm run check`                                                                                                      | **PASS**    | Verified after doc formatting (see final run)                              |
+| TypeScript               | `npm run types:check`                                                                                                | **PASS**    | 0 errors                                                                   |
+| Production build         | `npm run build`                                                                                                      | **PASS**    | Built cleanly (optional `fontaine` warning only)                           |
+| Manual Insomnia QA       | Section G checklist                                                                                                  | **NOT RUN** | Awaiting developer execution in Insomnia                                   |

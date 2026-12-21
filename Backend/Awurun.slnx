@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Awurun.Api/Awurun.Api.csproj" />
+  <Project Path="Awurun.Tests/Awurun.Tests.csproj" />
+</Solution>

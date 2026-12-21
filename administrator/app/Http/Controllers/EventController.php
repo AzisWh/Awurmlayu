@@ -79,9 +79,14 @@ class EventController extends Controller
         return Inertia::render('events/show', ['event' => $this->pageEvent($event->load(['community', 'creator']))]);
     }
 
-    public function edit(Event $event): Response
+    public function edit(Event $event): Response|RedirectResponse
     {
         Gate::authorize('update', $event);
+
+        if (! $event->canBeEdited()) {
+            return to_route('events.show', $event)
+                ->withErrors(['status' => 'Cancelled or completed events cannot be edited.']);
+        }
 
         return Inertia::render('events/edit', ['event' => $this->pageEvent($event->load(['community', 'creator']))]);
     }
@@ -93,7 +98,9 @@ class EventController extends Controller
         try {
             $service->update($event, $request->validated());
         } catch (DomainException $exception) {
-            throw ValidationException::withMessages(['poster' => $exception->getMessage()]);
+            $field = $event->refresh()->canBeEdited() ? 'poster' : 'status';
+
+            throw ValidationException::withMessages([$field => $exception->getMessage()]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Event updated.']);
@@ -108,7 +115,9 @@ class EventController extends Controller
         try {
             $service->publish($event);
         } catch (DomainException $exception) {
-            throw ValidationException::withMessages(['poster' => $exception->getMessage()]);
+            $field = $event->refresh()->canBePublished() ? 'poster' : 'status';
+
+            throw ValidationException::withMessages([$field => $exception->getMessage()]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Event published.']);
@@ -119,7 +128,13 @@ class EventController extends Controller
     public function cancel(Event $event, EventService $service): RedirectResponse
     {
         Gate::authorize('cancel', $event);
-        $service->cancel($event);
+
+        try {
+            $service->cancel($event);
+        } catch (DomainException $exception) {
+            throw ValidationException::withMessages(['status' => $exception->getMessage()]);
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Event cancelled.']);
 
         return to_route('events.show', $event);
@@ -128,7 +143,13 @@ class EventController extends Controller
     public function complete(Event $event, EventService $service): RedirectResponse
     {
         Gate::authorize('complete', $event);
-        $service->complete($event);
+
+        try {
+            $service->complete($event);
+        } catch (DomainException $exception) {
+            throw ValidationException::withMessages(['status' => $exception->getMessage()]);
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Event marked completed.']);
 
         return to_route('events.show', $event);
@@ -137,7 +158,13 @@ class EventController extends Controller
     public function destroy(Event $event, EventService $service): RedirectResponse
     {
         Gate::authorize('delete', $event);
-        $service->delete($event);
+
+        try {
+            $service->delete($event);
+        } catch (DomainException $exception) {
+            throw ValidationException::withMessages(['event' => $exception->getMessage()]);
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Draft event deleted.']);
 
         return to_route('events.index');
@@ -183,11 +210,11 @@ class EventController extends Controller
             'published_at' => $event->published_at?->toIso8601String(),
             'created_at' => $event->created_at?->toIso8601String(),
             'creator' => $event->creator ? ['id' => $event->creator->id, 'name' => $event->creator->name] : null,
-            'can_edit' => Gate::allows('update', $event),
-            'can_publish' => Gate::allows('publish', $event),
-            'can_cancel' => Gate::allows('cancel', $event),
-            'can_complete' => Gate::allows('complete', $event),
-            'can_delete' => Gate::allows('delete', $event),
+            'can_edit' => Gate::allows('update', $event) && $event->canBeEdited(),
+            'can_publish' => Gate::allows('publish', $event) && $event->canBePublished(),
+            'can_cancel' => Gate::allows('cancel', $event) && $event->canBeCancelled(),
+            'can_complete' => Gate::allows('complete', $event) && $event->canBeCompleted(),
+            'can_delete' => Gate::allows('delete', $event) && $event->canBeDeleted(),
         ];
     }
 }
