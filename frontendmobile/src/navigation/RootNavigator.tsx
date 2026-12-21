@@ -1,11 +1,17 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import {
+  createBottomTabNavigator,
+  type BottomTabBarProps,
+} from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useThemeStore } from '../stores/useThemeStore';
+import { GlassSurface } from '../components/GlassSurface';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { CommunitiesScreen } from '../screens/communities/CommunitiesScreen';
@@ -32,15 +38,16 @@ function CommunitiesNavigator() {
   return (
     <CommunitiesStack.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
+        headerStyle: { backgroundColor: colors.bgGradientTop },
         headerTintColor: colors.ink,
+        headerTitleStyle: { fontWeight: '800' },
         headerShadowVisible: false,
       }}
     >
       <CommunitiesStack.Screen
         name="CommunitiesList"
         component={CommunitiesScreen}
-        options={{ title: 'Awurawurun' }}
+        options={{ headerShown: false }}
       />
       <CommunitiesStack.Screen
         name="CommunityDetail"
@@ -61,15 +68,16 @@ function ActivitiesNavigator() {
   return (
     <ActivitiesStack.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
+        headerStyle: { backgroundColor: colors.bgGradientTop },
         headerTintColor: colors.ink,
+        headerTitleStyle: { fontWeight: '800' },
         headerShadowVisible: false,
       }}
     >
       <ActivitiesStack.Screen
         name="ActivitiesList"
         component={ActivitiesScreen}
-        options={{ title: 'Activities' }}
+        options={{ headerShown: false }}
       />
       <ActivitiesStack.Screen
         name="ActivityDetail"
@@ -80,45 +88,118 @@ function ActivitiesNavigator() {
   );
 }
 
-function MainTabs() {
+function FloatingGlassTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const colors = useThemeStore((s) => s.colors);
+  const insets = useSafeAreaInsets();
+
   return (
-    <Tabs.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.inkMuted,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          height: 82,
-          paddingTop: 6,
-          paddingBottom: 22,
-        },
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: '600',
-        },
-        tabBarIcon: ({ color, size, focused }) => {
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.tabBarOuter,
+        { paddingBottom: Math.max(insets.bottom, 12) },
+      ]}
+    >
+      <GlassSurface
+        interactive
+        glassStyle="regular"
+        style={styles.tabBarPill}
+        contentStyle={styles.tabBarRow}
+      >
+        {state.routes.map((route, index) => {
+          const { options } = descriptors[route.key];
+          const label =
+            typeof options.tabBarLabel === 'string'
+              ? options.tabBarLabel
+              : typeof options.title === 'string'
+                ? options.title
+                : route.name;
+          const isFocused = state.index === index;
+
           const iconName: keyof typeof Ionicons.glyphMap =
             route.name === 'HomeTab'
-              ? focused
+              ? isFocused
                 ? 'people'
                 : 'people-outline'
               : route.name === 'RecordTab'
-                ? focused
-                  ? 'navigate-circle'
-                  : 'navigate-circle-outline'
+                ? isFocused
+                  ? 'flash'
+                  : 'flash-outline'
                 : route.name === 'ActivitiesTab'
-                  ? focused
+                  ? isFocused
                     ? 'stats-chart'
                     : 'stats-chart-outline'
-                  : focused
-                    ? 'person-circle'
-                    : 'person-circle-outline';
-          return <Ionicons name={iconName} size={size} color={color} />;
-        },
-      })}
+                  : isFocused
+                    ? 'person'
+                    : 'person-outline';
+
+          const onPress = () => {
+            void Haptics.selectionAsync();
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (!isFocused && !event.defaultPrevented) {
+              navigation.navigate(route.name);
+            }
+          };
+
+          const isRecord = route.name === 'RecordTab';
+
+          return (
+            <Pressable
+              key={route.key}
+              onPress={onPress}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isFocused }}
+              accessibilityLabel={label}
+              style={[
+                styles.tabButton,
+                isFocused && {
+                  backgroundColor: isRecord ? colors.accent : colors.accentSoft,
+                },
+              ]}
+            >
+              <Ionicons
+                name={iconName}
+                size={20}
+                color={
+                  isFocused
+                    ? isRecord
+                      ? colors.accentFg
+                      : colors.accentSoftInk
+                    : colors.inkMuted
+                }
+              />
+              <Text
+                style={[
+                  styles.tabLabel,
+                  {
+                    color:
+                      isFocused
+                        ? isRecord
+                          ? colors.accentFg
+                          : colors.accentSoftInk
+                        : colors.inkMuted,
+                  },
+                ]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </GlassSurface>
+    </View>
+  );
+}
+
+function MainTabs() {
+  return (
+    <Tabs.Navigator
+      tabBar={(props) => <FloatingGlassTabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen
         name="HomeTab"
@@ -190,3 +271,41 @@ export function RootNavigator() {
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  tabBarOuter: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 0,
+  },
+  tabBarPill: {
+    borderRadius: 30,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.28,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  tabBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 6,
+    gap: 4,
+  },
+  tabButton: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    paddingVertical: 6,
+  },
+  tabLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+});

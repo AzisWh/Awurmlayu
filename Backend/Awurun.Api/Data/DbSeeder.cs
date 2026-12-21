@@ -25,9 +25,9 @@ public static class DbSeeder
 
         var demoAccounts = new (string Name, string Email, string Password, UserRole UserRole, CommunityRole CommunityRole)[]
         {
-            ("Demo Owner", "owner@awurawurun.test", "OwnerPassword123!", UserRole.Owner, CommunityRole.Owner),
-            ("Demo Admin", "admin@awurawurun.test", "AdminPassword123!", UserRole.Admin, CommunityRole.Admin),
-            ("Demo Member", "member@awurawurun.test", "MemberPassword123!", UserRole.Member, CommunityRole.Member),
+            ("Demo Owner", "owner@playon.test", "OwnerPassword123!", UserRole.Owner, CommunityRole.Owner),
+            ("Demo Admin", "admin@playon.test", "AdminPassword123!", UserRole.Admin, CommunityRole.Admin),
+            ("Demo Member", "member@playon.test", "MemberPassword123!", UserRole.Member, CommunityRole.Member),
         };
 
         foreach (var (name, email, password, userRole, communityRole) in demoAccounts)

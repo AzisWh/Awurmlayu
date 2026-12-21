@@ -10,10 +10,12 @@ import {
   type ViewStyle,
   View,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../stores/useThemeStore';
+import { GlassSurface } from './GlassSurface';
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type ButtonVariant = 'primary' | 'volt' | 'glass' | 'secondary' | 'danger' | 'ghost';
 
 interface ButtonProps {
   label: string;
@@ -24,6 +26,7 @@ interface ButtonProps {
   icon?: keyof typeof Ionicons.glyphMap;
   style?: ViewStyle;
   compact?: boolean;
+  haptic?: 'light' | 'medium' | 'none';
 }
 
 export function Button({
@@ -35,31 +38,82 @@ export function Button({
   icon,
   style,
   compact = false,
+  haptic = 'light',
 }: ButtonProps) {
   const colors = useThemeStore((s) => s.colors);
+
+  const handlePress = () => {
+    if (haptic === 'medium') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } else if (haptic === 'light') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    onPress();
+  };
+
+  if (variant === 'glass') {
+    return (
+      <Pressable
+        onPress={handlePress}
+        disabled={disabled || loading}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={({ pressed }) => [
+          { opacity: disabled || loading ? 0.55 : pressed ? 0.86 : 1 },
+          style,
+        ]}
+      >
+        <GlassSurface
+          interactive
+          style={[styles.glassBtnShell, compact && styles.glassBtnCompact]}
+          contentStyle={[styles.buttonInner, compact && styles.buttonCompact]}
+        >
+          {loading ? (
+            <ActivityIndicator size="small" color={colors.ink} />
+          ) : (
+            <>
+              {icon ? <Ionicons name={icon} size={compact ? 16 : 18} color={colors.ink} /> : null}
+              <Text
+                style={[
+                  styles.buttonText,
+                  compact && styles.buttonTextCompact,
+                  { color: colors.ink },
+                ]}
+              >
+                {label}
+              </Text>
+            </>
+          )}
+        </GlassSurface>
+      </Pressable>
+    );
+  }
 
   const bg =
     variant === 'primary'
       ? colors.accent
-      : variant === 'danger'
-        ? colors.danger
-        : variant === 'secondary'
-          ? colors.surface
-          : 'transparent';
+      : variant === 'volt'
+        ? colors.volt
+        : variant === 'danger'
+          ? colors.danger
+          : variant === 'secondary'
+            ? colors.surfaceElevated
+            : 'transparent';
 
   const fg =
     variant === 'primary'
       ? colors.accentFg
-      : variant === 'danger'
-        ? '#FFFFFF'
-        : colors.ink;
+      : variant === 'volt'
+        ? colors.voltFg
+        : variant === 'danger'
+          ? '#FFFFFF'
+          : colors.ink;
 
-  const borderColor =
-    variant === 'secondary' ? colors.border : 'transparent';
+  const borderColor = variant === 'secondary' ? colors.borderStrong : 'transparent';
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={handlePress}
       disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -70,7 +124,7 @@ export function Button({
           backgroundColor: bg,
           borderColor,
           borderWidth: variant === 'secondary' ? 1 : 0,
-          opacity: disabled || loading ? 0.55 : pressed ? 0.85 : 1,
+          opacity: disabled || loading ? 0.55 : pressed ? 0.86 : 1,
         },
         style,
       ]}
@@ -107,31 +161,35 @@ export function Card({ children, style }: { children: React.ReactNode; style?: V
   );
 }
 
-type BadgeTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
+type BadgeTone = 'neutral' | 'accent' | 'volt' | 'success' | 'warning' | 'danger';
 
 export function Badge({ label, tone = 'neutral' }: { label: string; tone?: BadgeTone }) {
   const colors = useThemeStore((s) => s.colors);
   const bg =
     tone === 'accent'
       ? colors.accentSoft
-      : tone === 'success'
-        ? colors.successSoft
-        : tone === 'warning'
-          ? colors.warningSoft
-          : tone === 'danger'
-            ? colors.dangerSoft
-            : colors.surfaceMuted;
+      : tone === 'volt'
+        ? colors.voltSoft
+        : tone === 'success'
+          ? colors.successSoft
+          : tone === 'warning'
+            ? colors.warningSoft
+            : tone === 'danger'
+              ? colors.dangerSoft
+              : colors.surfaceMuted;
 
   const fg =
     tone === 'accent'
       ? colors.accentSoftInk
-      : tone === 'success'
-        ? colors.successSoftInk
-        : tone === 'warning'
-          ? colors.warningSoftInk
-          : tone === 'danger'
-            ? colors.dangerSoftInk
-            : colors.inkMuted;
+      : tone === 'volt'
+        ? colors.voltSoftInk
+        : tone === 'success'
+          ? colors.successSoftInk
+          : tone === 'warning'
+            ? colors.warningSoftInk
+            : tone === 'danger'
+              ? colors.dangerSoftInk
+              : colors.inkMuted;
 
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>
@@ -156,9 +214,9 @@ export function StateBox({ kind, title, description, actionLabel, onAction }: St
         <ActivityIndicator size="small" color={colors.accent} style={{ marginBottom: 10 }} />
       ) : (
         <Ionicons
-          name={kind === 'error' ? 'alert-circle-outline' : 'trail-sign-outline'}
+          name={kind === 'error' ? 'alert-circle-outline' : 'flash-outline'}
           size={28}
-          color={kind === 'error' ? colors.danger : colors.inkMuted}
+          color={kind === 'error' ? colors.danger : colors.accent}
           style={{ marginBottom: 8 }}
         />
       )}
@@ -178,24 +236,61 @@ interface TextFieldProps extends TextInputProps {
   helper?: string;
 }
 
-export function TextField({ label, helper, style, ...rest }: TextFieldProps) {
+export function TextField({ label, helper, style, secureTextEntry, ...rest }: TextFieldProps) {
   const colors = useThemeStore((s) => s.colors);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const isPasswordField = Boolean(secureTextEntry);
+
   return (
     <View style={{ gap: 6 }}>
-      <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
-      <TextInput
-        placeholderTextColor={colors.inkMuted}
-        style={[
-          styles.input,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.borderStrong,
-            color: colors.ink,
-          },
-          style,
-        ]}
-        {...rest}
-      />
+      <Text style={[styles.label, { color: colors.inkMuted }]}>{label}</Text>
+      {isPasswordField ? (
+        <View
+          style={[
+            styles.passwordWrap,
+            {
+              backgroundColor: colors.surfaceElevated,
+              borderColor: colors.borderStrong,
+            },
+          ]}
+        >
+          <TextInput
+            placeholderTextColor={colors.inkMuted}
+            secureTextEntry={!passwordVisible}
+            style={[styles.passwordInput, { color: colors.ink }, style]}
+            {...rest}
+          />
+          <Pressable
+            onPress={() => {
+              void Haptics.selectionAsync();
+              setPasswordVisible((prev) => !prev);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}
+            style={styles.eyeButton}
+          >
+            <Ionicons
+              name={passwordVisible ? 'eye-off-outline' : 'eye-outline'}
+              size={20}
+              color={colors.inkMuted}
+            />
+          </Pressable>
+        </View>
+      ) : (
+        <TextInput
+          placeholderTextColor={colors.inkMuted}
+          style={[
+            styles.input,
+            {
+              backgroundColor: colors.surfaceElevated,
+              borderColor: colors.borderStrong,
+              color: colors.ink,
+            },
+            style,
+          ]}
+          {...rest}
+        />
+      )}
       {helper ? <Text style={[styles.helper, { color: colors.inkMuted }]}>{helper}</Text> : null}
     </View>
   );
@@ -247,16 +342,11 @@ export function ServerUrlModal({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.modalBackdrop}>
-        <View
-          style={[
-            styles.modalCard,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
+        <GlassSurface style={styles.modalGlass} contentStyle={styles.modalCard}>
           <Text style={[styles.modalTitle, { color: colors.ink }]}>API Server URL</Text>
           <Text style={[styles.modalSubtitle, { color: colors.inkMuted }]}>
-            Use your Mac Wi-Fi IP (http://192.168.1.11:5050) at home, or paste your ngrok /
-            Cloudflare Tunnel HTTPS URL when testing outside on 4G/5G.
+            Use your Mac Wi-Fi IP at home, or paste your ngrok / Cloudflare Tunnel HTTPS URL when
+            running outside on 4G/5G.
           </Text>
 
           <TextField
@@ -266,7 +356,7 @@ export function ServerUrlModal({
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
-            placeholder="https://xxxx.ngrok-free.app"
+            placeholder="https://xxxx.ngrok-free.dev"
           />
 
           {status ? (
@@ -307,7 +397,7 @@ export function ServerUrlModal({
               compact
             />
           </View>
-        </View>
+        </GlassSurface>
       </View>
     </Modal>
   );
@@ -315,9 +405,23 @@ export function ServerUrlModal({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 48,
-    paddingHorizontal: 18,
-    borderRadius: 10,
+    minHeight: 50,
+    paddingHorizontal: 20,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  glassBtnShell: {
+    borderRadius: 999,
+  },
+  glassBtnCompact: {
+    borderRadius: 999,
+  },
+  buttonInner: {
+    minHeight: 50,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -325,18 +429,19 @@ const styles = StyleSheet.create({
   },
   buttonCompact: {
     minHeight: 44,
-    paddingHorizontal: 14,
+    paddingHorizontal: 15,
   },
   buttonText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   buttonTextCompact: {
     fontSize: 14,
   },
   card: {
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 20,
     padding: 16,
   },
   badge: {
@@ -346,8 +451,10 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   badgeText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
   },
   stateBox: {
     alignItems: 'center',
@@ -357,25 +464,47 @@ const styles = StyleSheet.create({
   },
   stateTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     textAlign: 'center',
   },
   stateDesc: {
     fontSize: 14,
     textAlign: 'center',
-    marginTop: 4,
+    marginTop: 5,
     lineHeight: 20,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
   },
   input: {
-    minHeight: 48,
+    minHeight: 50,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 14,
     paddingHorizontal: 14,
     fontSize: 15,
+  },
+  passwordWrap: {
+    minHeight: 50,
+    borderWidth: 1,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 14,
+    paddingRight: 4,
+  },
+  passwordInput: {
+    flex: 1,
+    minHeight: 48,
+    fontSize: 15,
+  },
+  eyeButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   helper: {
     fontSize: 12,
@@ -383,19 +512,20 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(19, 18, 16, 0.6)',
+    backgroundColor: 'rgba(6, 7, 10, 0.68)',
     justifyContent: 'center',
     padding: 20,
   },
+  modalGlass: {
+    borderRadius: 24,
+  },
   modalCard: {
-    borderRadius: 16,
-    borderWidth: 1,
     padding: 20,
     gap: 14,
   },
   modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
   },
   modalSubtitle: {
     fontSize: 13,
@@ -409,12 +539,12 @@ const styles = StyleSheet.create({
   },
   alertBox: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     padding: 12,
   },
   alertText: {
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '600',
     lineHeight: 18,
   },
 });

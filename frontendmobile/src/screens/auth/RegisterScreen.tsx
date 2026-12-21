@@ -13,7 +13,9 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ApiError } from '../../api/client';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useThemeStore } from '../../stores/useThemeStore';
-import { Button, Card, TextField } from '../../components/UiPrimitives';
+import { AppBackdrop } from '../../components/AppBackdrop';
+import { GlassSurface } from '../../components/GlassSurface';
+import { Button, TextField } from '../../components/UiPrimitives';
 import type { AuthStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
@@ -45,92 +47,108 @@ export function RegisterScreen({ navigation }: Props) {
   };
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={{ gap: 6 }}>
-            <Text style={[styles.title, { color: colors.ink }]}>Create runner account</Text>
-            <Text style={[styles.subtitle, { color: colors.inkMuted }]}>
-              Member accounts record GPS runs, register for events, and view community schedules.
-            </Text>
-          </View>
-
-          <Card style={{ gap: 14 }}>
-            {error ? (
-              <View
-                style={[
-                  styles.errorBanner,
-                  { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
-                ]}
-              >
-                <Text style={[styles.errorText, { color: colors.dangerSoftInk }]}>{error}</Text>
-              </View>
-            ) : null}
-
-            <TextField
-              label="Full name"
-              value={name}
-              onChangeText={setName}
-              placeholder="Your Name"
-            />
-            <TextField
-              label="Email address"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder="runner@example.com"
-            />
-            <TextField
-              label="Password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              placeholder="At least 8 characters"
-            />
-
-            <Button
-              label={submitting ? 'Creating account...' : 'Create account'}
-              onPress={handleRegister}
-              loading={submitting}
-            />
-
-            <View style={styles.footerRow}>
-              <Text style={{ color: colors.inkMuted, fontSize: 14 }}>Already registered?</Text>
-              <Pressable onPress={() => navigation.goBack()}>
-                <Text style={[styles.linkText, { color: colors.accent }]}>Sign in</Text>
-              </Pressable>
+    <AppBackdrop>
+      <SafeAreaView style={{ flex: 1 }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1 }}
+        >
+          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+            <View style={{ gap: 6 }}>
+              <Text style={[styles.eyebrow, { color: colors.voltSoftInk }]}>JOIN AWURAWURUN</Text>
+              <Text style={[styles.title, { color: colors.ink }]}>Create runner account</Text>
+              <Text style={[styles.subtitle, { color: colors.inkMuted }]}>
+                Record GPS runs, RSVP for race events, and compete on club leaderboards.
+              </Text>
             </View>
-          </Card>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+
+            <GlassSurface style={styles.cardGlass} contentStyle={styles.cardInner}>
+              {error ? (
+                <View
+                  style={[
+                    styles.errorBanner,
+                    { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
+                  ]}
+                >
+                  <Text style={[styles.errorText, { color: colors.dangerSoftInk }]}>{error}</Text>
+                </View>
+              ) : null}
+
+              <TextField
+                label="Full name"
+                value={name}
+                onChangeText={setName}
+                placeholder="Your Name"
+              />
+              <TextField
+                label="Email address"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="runner@example.com"
+              />
+              <TextField
+                label="Password"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                placeholder="At least 8 characters"
+              />
+
+              <Button
+                label={submitting ? 'Creating account...' : 'CREATE ACCOUNT'}
+                onPress={() => void handleRegister()}
+                loading={submitting}
+                haptic="medium"
+              />
+
+              <View style={styles.footerRow}>
+                <Text style={{ color: colors.inkMuted, fontSize: 14 }}>Already registered?</Text>
+                <Pressable onPress={() => navigation.goBack()}>
+                  <Text style={[styles.linkText, { color: colors.accent }]}>Sign in</Text>
+                </Pressable>
+              </View>
+            </GlassSurface>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </AppBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
   scroll: {
     padding: 20,
     gap: 20,
     flexGrow: 1,
     justifyContent: 'center',
   },
-  title: {
-    fontSize: 26,
+  eyebrow: {
+    fontSize: 11,
     fontWeight: '800',
+    letterSpacing: 1.1,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '900',
+    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 14,
     lineHeight: 20,
   },
+  cardGlass: {
+    borderRadius: 24,
+  },
+  cardInner: {
+    padding: 20,
+    gap: 14,
+  },
   errorBanner: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     padding: 12,
   },
   errorText: {
@@ -145,6 +163,6 @@ const styles = StyleSheet.create({
   },
   linkText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
   },
 });

@@ -17,6 +17,8 @@ interface RouteMapProps {
   pinLabel?: string;
   liveFollow?: boolean;
   height?: number;
+  edgeToEdge?: boolean;
+  bottomPadding?: number;
 }
 
 export function RouteMap({
@@ -25,6 +27,8 @@ export function RouteMap({
   pinLabel,
   liveFollow = false,
   height = 280,
+  edgeToEdge = false,
+  bottomPadding = 0,
 }: RouteMapProps) {
   const mode = useThemeStore((s) => s.mode);
   const colors = useThemeStore((s) => s.colors);
@@ -38,6 +42,7 @@ export function RouteMap({
   }, []);
 
   const accentColor = colors.accent;
+  const startDotColor = colors.volt;
   // OpenFreeMap: 100% free vector maps, zero API key required
   const styleUrl =
     mode === 'dark'
@@ -53,12 +58,17 @@ export function RouteMap({
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
     <style>
-      html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${colors.surfaceMuted}; }
-      .dot { width: 14px; height: 14px; border-radius: 999px; border: 3px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.35); }
-      .dot-start { background: #1E6F4E; }
+      html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${colors.bg}; }
+      .dot { width: 14px; height: 14px; border-radius: 999px; border: 3px solid #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.45); }
+      .dot-start { background: ${startDotColor}; }
       .dot-end { background: ${accentColor}; }
-      .dot-live { width: 16px; height: 16px; background: #2563EB; }
-      .maplibregl-ctrl-attrib { font-size: 9px !important; opacity: 0.75; }
+      .dot-live {
+        width: 18px;
+        height: 18px;
+        background: ${accentColor};
+        box-shadow: 0 0 0 8px rgba(255, 90, 31, 0.28), 0 2px 8px rgba(0,0,0,0.5);
+      }
+      .maplibregl-ctrl-attrib { font-size: 9px !important; opacity: 0.55; }
     </style>
   </head>
   <body>
@@ -69,8 +79,8 @@ export function RouteMap({
         container: 'map',
         style: '${styleUrl}',
         center: [${startLng}, ${startLat}],
-        zoom: 15,
-        attributionControl: true
+        zoom: 15.5,
+        attributionControl: false
       });
 
       var startMarker = null;
@@ -93,11 +103,18 @@ export function RouteMap({
           data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } }
         });
         map.addLayer({
+          id: 'route-glow',
+          type: 'line',
+          source: 'route',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '${accentColor}', 'line-width': 11, 'line-opacity': 0.26, 'line-blur': 4 }
+        });
+        map.addLayer({
           id: 'route-line',
           type: 'line',
           source: 'route',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: { 'line-color': '${accentColor}', 'line-width': 5, 'line-opacity': 0.92 }
+          paint: { 'line-color': '${accentColor}', 'line-width': 5, 'line-opacity': 0.96 }
         });
 
         if (pendingPayload) {
@@ -112,8 +129,8 @@ export function RouteMap({
         var cur = payload.currentPosition || null;
         var liveFollow = !!payload.liveFollow;
         var pinLabel = payload.pinLabel || null;
+        var bottomPad = payload.bottomPadding || 0;
 
-        // Convert [lat, lng] -> [lng, lat] for GeoJSON / MapLibre
         var coords = pts.map(function(p) { return [p[1], p[0]]; });
         var curLngLat = cur ? [cur[1], cur[0]] : null;
 
@@ -166,10 +183,19 @@ export function RouteMap({
         }
 
         if (liveFollow && curLngLat) {
-          map.easeTo({ center: curLngLat, zoom: Math.max(map.getZoom(), 16), duration: 450 });
+          map.easeTo({
+            center: curLngLat,
+            zoom: Math.max(map.getZoom(), 16),
+            padding: { top: 80, bottom: bottomPad, left: 0, right: 0 },
+            duration: 450
+          });
         } else if (!liveFollow && coords.length > 1 && !hasFitted) {
           var bounds = coords.reduce(function(b, c) { return b.extend(c); }, new maplibregl.LngLatBounds(coords[0], coords[0]));
-          map.fitBounds(bounds, { padding: 36, maxZoom: 17, duration: 0 });
+          map.fitBounds(bounds, {
+            padding: { top: 44, bottom: Math.max(44, bottomPad), left: 40, right: 40 },
+            maxZoom: 17,
+            duration: 0
+          });
           hasFitted = true;
         } else if (!liveFollow && coords.length === 1 && !hasFitted) {
           map.jumpTo({ center: coords[0], zoom: 16 });
@@ -187,7 +213,7 @@ export function RouteMap({
     </script>
   </body>
 </html>`;
-  }, [styleUrl, accentColor, colors.surfaceMuted]);
+  }, [styleUrl, accentColor, startDotColor, colors.bg]);
 
   const pushStateToMap = () => {
     if (!readyRef.current || !webViewRef.current) return;
@@ -196,6 +222,7 @@ export function RouteMap({
       currentPosition,
       liveFollow,
       pinLabel: pinLabel || null,
+      bottomPadding,
     });
     webViewRef.current.injectJavaScript(`window.updateRoute(${payload}); true;`);
   };
@@ -206,17 +233,18 @@ export function RouteMap({
 
   useEffect(() => {
     pushStateToMap();
-  }, [points, currentPosition, liveFollow, pinLabel]);
+  }, [points, currentPosition, liveFollow, pinLabel, bottomPadding]);
 
   return (
     <View
       style={[
-        styles.container,
-        {
+        edgeToEdge ? styles.edgeContainer : styles.boxedContainer,
+        !edgeToEdge && {
           height,
           borderColor: colors.border,
           backgroundColor: colors.surfaceMuted,
         },
+        edgeToEdge && { backgroundColor: colors.bg },
       ]}
     >
       <TypedWebView
@@ -234,10 +262,13 @@ export function RouteMap({
           }
         }}
       />
-      {points.length === 0 && !currentPosition ? (
+      {points.length === 0 && !currentPosition && !edgeToEdge ? (
         <View
           pointerEvents="none"
-          style={[styles.overlayChip, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          style={[
+            styles.overlayChip,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
         >
           <Text style={[styles.overlayText, { color: colors.inkMuted }]}>
             Waiting for GPS fix...
@@ -249,9 +280,16 @@ export function RouteMap({
 }
 
 const styles = StyleSheet.create({
-  container: {
+  edgeContainer: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  boxedContainer: {
     width: '100%',
-    borderRadius: 14,
+    borderRadius: 20,
     borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
@@ -271,6 +309,6 @@ const styles = StyleSheet.create({
   },
   overlayText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

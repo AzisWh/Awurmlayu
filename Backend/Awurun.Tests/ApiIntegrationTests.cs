@@ -20,15 +20,15 @@ public class ApiIntegrationTests : IClassFixture<TestAppFactory>
     public async Task Auth_And_User_Roles_Workflow_Works_For_Owner_Admin_And_Member()
     {
         // Seeded roles login cleanly
-        var (ownerClient, ownerAuth) = await _factory.LoginAsAsync("owner@awurawurun.test", "OwnerPassword123!");
+        var (ownerClient, ownerAuth) = await _factory.LoginAsAsync("owner@playon.test", "OwnerPassword123!");
         Assert.Equal("owner", ownerAuth.User.Role);
         Assert.True(ownerAuth.User.CanAccessDashboard);
 
-        var (adminClient, adminAuth) = await _factory.LoginAsAsync("admin@awurawurun.test", "AdminPassword123!");
+        var (adminClient, adminAuth) = await _factory.LoginAsAsync("admin@playon.test", "AdminPassword123!");
         Assert.Equal("admin", adminAuth.User.Role);
         Assert.True(adminAuth.User.CanAccessDashboard);
 
-        var (memberClient, memberAuth) = await _factory.LoginAsAsync("member@awurawurun.test", "MemberPassword123!");
+        var (memberClient, memberAuth) = await _factory.LoginAsAsync("member@playon.test", "MemberPassword123!");
         Assert.Equal("member", memberAuth.User.Role);
         Assert.False(memberAuth.User.CanAccessDashboard);
 
@@ -37,13 +37,13 @@ public class ApiIntegrationTests : IClassFixture<TestAppFactory>
         var badReg = await anon.PostAsJsonAsync("/api/v1/auth/register", new
         {
             name = "Bad Actor",
-            email = "bad@awurawurun.test",
+            email = "bad@playon.test",
             password = "Password123!",
             role = "super_admin"
         }, JsonOpts);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, badReg.StatusCode);
 
-        var regEmail = $"runner-{Guid.NewGuid():N}@awurawurun.test";
+        var regEmail = $"runner-{Guid.NewGuid():N}@playon.test";
         var goodReg = await anon.PostAsJsonAsync("/api/v1/auth/register", new
         {
             name = "New Runner",
@@ -88,9 +88,9 @@ public class ApiIntegrationTests : IClassFixture<TestAppFactory>
     [Fact]
     public async Task Communities_And_Memberships_Enforce_RBAC_And_Last_Owner_Guard()
     {
-        var (ownerClient, _) = await _factory.LoginAsAsync("owner@awurawurun.test", "OwnerPassword123!");
-        var (adminClient, _) = await _factory.LoginAsAsync("admin@awurawurun.test", "AdminPassword123!");
-        var (memberClient, _) = await _factory.LoginAsAsync("member@awurawurun.test", "MemberPassword123!");
+        var (ownerClient, _) = await _factory.LoginAsAsync("owner@playon.test", "OwnerPassword123!");
+        var (adminClient, _) = await _factory.LoginAsAsync("admin@playon.test", "AdminPassword123!");
+        var (memberClient, _) = await _factory.LoginAsAsync("member@playon.test", "MemberPassword123!");
 
         // Admin cannot create community
         var adminCreate = await adminClient.PostAsJsonAsync("/api/v1/communities", new
@@ -113,7 +113,7 @@ public class ApiIntegrationTests : IClassFixture<TestAppFactory>
         // Add member by email
         var addMember = await ownerClient.PostAsJsonAsync($"/api/v1/communities/{created.Id}/members", new
         {
-            email = "member@awurawurun.test",
+            email = "member@playon.test",
             role = "member"
         }, JsonOpts);
         Assert.Equal(HttpStatusCode.Created, addMember.StatusCode);
@@ -156,8 +156,8 @@ public class ApiIntegrationTests : IClassFixture<TestAppFactory>
     [Fact]
     public async Task Schedules_Recurring_And_Mobile_Endpoints_Work_EndToEnd()
     {
-        var (adminClient, _) = await _factory.LoginAsAsync("admin@awurawurun.test", "AdminPassword123!");
-        var (memberClient, _) = await _factory.LoginAsAsync("member@awurawurun.test", "MemberPassword123!");
+        var (adminClient, _) = await _factory.LoginAsAsync("admin@playon.test", "AdminPassword123!");
+        var (memberClient, _) = await _factory.LoginAsAsync("member@playon.test", "MemberPassword123!");
 
         var communities = await adminClient.GetFromJsonAsync<PaginatedResponse<CommunityDto>>("/api/v1/communities", JsonOpts);
         var communityId = communities!.Data[0].Id;
@@ -222,8 +222,8 @@ public class ApiIntegrationTests : IClassFixture<TestAppFactory>
     [Fact]
     public async Task Events_Draft_Poster_Publish_And_Mobile_Visibility_Work_EndToEnd()
     {
-        var (ownerClient, _) = await _factory.LoginAsAsync("owner@awurawurun.test", "OwnerPassword123!");
-        var (memberClient, _) = await _factory.LoginAsAsync("member@awurawurun.test", "MemberPassword123!");
+        var (ownerClient, _) = await _factory.LoginAsAsync("owner@playon.test", "OwnerPassword123!");
+        var (memberClient, _) = await _factory.LoginAsAsync("member@playon.test", "MemberPassword123!");
 
         var communities = await ownerClient.GetFromJsonAsync<PaginatedResponse<CommunityDto>>("/api/v1/communities", JsonOpts);
         var communityId = communities!.Data[0].Id;
@@ -291,9 +291,9 @@ public class ApiIntegrationTests : IClassFixture<TestAppFactory>
     [Fact]
     public async Task Event_Registration_And_Attendance_CheckIn_Work_With_Capacity_Guards()
     {
-        var (ownerClient, _) = await _factory.LoginAsAsync("owner@awurawurun.test", "OwnerPassword123!");
-        var (adminClient, _) = await _factory.LoginAsAsync("admin@awurawurun.test", "AdminPassword123!");
-        var (memberClient, memberAuth) = await _factory.LoginAsAsync("member@awurawurun.test", "MemberPassword123!");
+        var (ownerClient, _) = await _factory.LoginAsAsync("owner@playon.test", "OwnerPassword123!");
+        var (adminClient, _) = await _factory.LoginAsAsync("admin@playon.test", "AdminPassword123!");
+        var (memberClient, memberAuth) = await _factory.LoginAsAsync("member@playon.test", "MemberPassword123!");
 
         var communities = await ownerClient.GetFromJsonAsync<PaginatedResponse<CommunityDto>>("/api/v1/communities", JsonOpts);
         var communityId = communities!.Data[0].Id;
@@ -361,7 +361,7 @@ public class ApiIntegrationTests : IClassFixture<TestAppFactory>
     [Fact]
     public async Task Running_Activities_Gpx_Import_And_Community_Leaderboard_Work()
     {
-        var (memberClient, memberAuth) = await _factory.LoginAsAsync("member@awurawurun.test", "MemberPassword123!");
+        var (memberClient, memberAuth) = await _factory.LoginAsAsync("member@playon.test", "MemberPassword123!");
         var communities = await memberClient.GetFromJsonAsync<PaginatedResponse<CommunityDto>>("/api/v1/communities?scope=mobile", JsonOpts);
         var communityId = communities!.Data[0].Id;
 

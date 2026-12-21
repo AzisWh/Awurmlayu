@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import * as Haptics from 'expo-haptics';
 import { ApiError } from '../../api/client';
 import {
   useActivityDetail,
@@ -9,6 +10,8 @@ import {
 } from '../../hooks/useActivities';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useThemeStore } from '../../stores/useThemeStore';
+import { AppBackdrop } from '../../components/AppBackdrop';
+import { GlassSurface } from '../../components/GlassSurface';
 import { Badge, Button, Card, StateBox } from '../../components/UiPrimitives';
 import { RouteMap } from '../../components/RouteMap';
 import { formatDateTime, formatDurationLabel, formatPace } from '../../utils/format';
@@ -33,6 +36,7 @@ export function ActivityDetailScreen({ route, navigation }: Props) {
   const busy = linkMutation.isPending || deleteMutation.isPending;
 
   const handleLink = async (communityId: number | null) => {
+    void Haptics.selectionAsync();
     try {
       await linkMutation.mutateAsync(communityId);
     } catch (err) {
@@ -70,175 +74,245 @@ export function ActivityDetailScreen({ route, navigation }: Props) {
 
   if (detailQuery.isLoading) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.bg, padding: 16 }]}>
-        <Card>
-          <StateBox
-            kind="loading"
-            title="Loading run detail"
-            description="Fetching saved GPS route points and metrics."
-          />
-        </Card>
-      </View>
+      <AppBackdrop>
+        <View style={{ padding: 16 }}>
+          <Card>
+            <StateBox
+              kind="loading"
+              title="Loading run detail"
+              description="Fetching saved GPS route points and metrics."
+            />
+          </Card>
+        </View>
+      </AppBackdrop>
     );
   }
 
   const activity = detailQuery.data;
   if (detailQuery.error || !activity) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.bg, padding: 16 }]}>
-        <Card>
-          <StateBox
-            kind="error"
-            title="Could not load activity"
-            description={
-              detailQuery.error instanceof ApiError
-                ? detailQuery.error.firstError()
-                : detailQuery.error?.message || 'Activity not found.'
-            }
-            actionLabel="Retry"
-            onAction={() => void detailQuery.refetch()}
-          />
-        </Card>
-      </View>
+      <AppBackdrop>
+        <View style={{ padding: 16 }}>
+          <Card>
+            <StateBox
+              kind="error"
+              title="Could not load activity"
+              description={
+                detailQuery.error instanceof ApiError
+                  ? detailQuery.error.firstError()
+                  : detailQuery.error?.message || 'Activity not found.'
+              }
+              actionLabel="Retry"
+              onAction={() => void detailQuery.refetch()}
+            />
+          </Card>
+        </View>
+      </AppBackdrop>
     );
   }
 
   const points = activity.route_points ?? [];
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: colors.bg }]}
-      contentContainerStyle={styles.scroll}
-    >
+    <AppBackdrop>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.scroll}
+      >
       {points.length > 0 ? (
-        <RouteMap points={points} height={280} />
+        <View style={styles.mapHero}>
+          <RouteMap points={points} edgeToEdge bottomPadding={95} />
+          <View style={styles.mapOverlay}>
+            <GlassSurface style={styles.overlayPill} contentStyle={styles.overlayContent}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.overlayLabel, { color: colors.inkMuted }]}>DISTANCE</Text>
+                <Text style={[styles.overlayHero, { color: colors.ink }]}>
+                  {activity.distance_km.toFixed(2)} km
+                </Text>
+              </View>
+              <View style={[styles.overlayDivider, { backgroundColor: colors.glassBorder }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.overlayLabel, { color: colors.inkMuted }]}>AVG PACE</Text>
+                <Text style={[styles.overlayHero, { color: colors.accent }]}>
+                  {formatPace(activity.average_pace_sec_per_km)}
+                </Text>
+              </View>
+            </GlassSurface>
+          </View>
+        </View>
       ) : (
-        <Card>
-          <StateBox
-            kind="empty"
-            title="No GPS route map"
-            description="This activity was logged manually without GPS coordinates."
-          />
-        </Card>
+        <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+          <Card>
+            <StateBox
+              kind="empty"
+              title="No GPS route map"
+              description="This activity was logged manually without GPS coordinates."
+            />
+          </Card>
+        </View>
       )}
 
-      <Card style={{ gap: 12 }}>
-        <View style={styles.rowBetween}>
-          <Badge label={activity.source.toUpperCase()} tone="accent" />
-          <Text style={[styles.dateText, { color: colors.inkMuted }]}>
-            {formatDateTime(activity.starts_at, activity.timezone)}
-          </Text>
-        </View>
-        <Text style={[styles.title, { color: colors.ink }]}>{activity.title}</Text>
-        {activity.notes ? (
-          <Text style={[styles.notes, { color: colors.inkMuted }]}>{activity.notes}</Text>
-        ) : null}
+      <View style={styles.bodyPad}>
+        <Card style={{ gap: 12 }}>
+          <View style={styles.rowBetween}>
+            <Badge
+              label={activity.source.toUpperCase()}
+              tone={activity.source === 'gps' ? 'volt' : 'accent'}
+            />
+            <Text style={[styles.dateText, { color: colors.inkMuted }]}>
+              {formatDateTime(activity.starts_at, activity.timezone)}
+            </Text>
+          </View>
+          <Text style={[styles.title, { color: colors.ink }]}>{activity.title}</Text>
+          {activity.notes ? (
+            <Text style={[styles.notes, { color: colors.inkMuted }]}>{activity.notes}</Text>
+          ) : null}
 
-        <View style={[styles.metricsGrid, { borderTopColor: colors.border }]}>
-          <View style={styles.metricCell}>
-            <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Distance</Text>
-            <Text style={[styles.metricVal, { color: colors.ink }]}>
-              {activity.distance_km.toFixed(2)} km
-            </Text>
-          </View>
-          <View style={styles.metricCell}>
-            <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Avg pace</Text>
-            <Text style={[styles.metricVal, { color: colors.ink }]}>
-              {formatPace(activity.average_pace_sec_per_km)}
-            </Text>
-          </View>
-          <View style={styles.metricCell}>
-            <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Moving time</Text>
-            <Text style={[styles.metricVal, { color: colors.ink }]}>
-              {formatDurationLabel(activity.moving_time_seconds)}
-            </Text>
-          </View>
-          <View style={styles.metricCell}>
-            <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Elevation / Pts</Text>
-            <Text style={[styles.metricVal, { color: colors.ink }]}>
-              {activity.elevation_gain_meters !== null
-                ? `+${activity.elevation_gain_meters}m`
-                : `${activity.route_points_count} pts`}
-            </Text>
-          </View>
-        </View>
-      </Card>
-
-      {memberships.length > 0 ? (
-        <Card style={{ gap: 10 }}>
-          <Text style={[styles.sectionTitle, { color: colors.ink }]}>
-            Community leaderboard link
-          </Text>
-          <Text style={[styles.helper, { color: colors.inkMuted }]}>
-            Choose which community leaderboard includes this run.
-          </Text>
-          <View style={styles.chipWrap}>
-            <Pressable
-              disabled={busy}
-              onPress={() => void handleLink(null)}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor:
-                    activity.community_id === null ? colors.accent : colors.surfaceMuted,
-                },
-              ]}
-            >
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: '700',
-                  color: activity.community_id === null ? colors.accentFg : colors.ink,
-                }}
-              >
-                Personal only
+          <View style={[styles.metricsGrid, { borderTopColor: colors.border }]}>
+            <View style={styles.metricCell}>
+              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>DISTANCE</Text>
+              <Text style={[styles.metricVal, { color: colors.ink }]}>
+                {activity.distance_km.toFixed(2)} km
               </Text>
-            </Pressable>
-            {memberships.map((m) => {
-              const active = activity.community_id === m.community_id;
-              return (
-                <Pressable
-                  key={m.community_id}
-                  disabled={busy}
-                  onPress={() => void handleLink(m.community_id)}
-                  style={[
-                    styles.chip,
-                    { backgroundColor: active ? colors.accent : colors.surfaceMuted },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      fontWeight: '700',
-                      color: active ? colors.accentFg : colors.ink,
-                    }}
-                  >
-                    {m.community_name}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            </View>
+            <View style={styles.metricCell}>
+              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>AVG PACE</Text>
+              <Text style={[styles.metricVal, { color: colors.accentSoftInk }]}>
+                {formatPace(activity.average_pace_sec_per_km)}
+              </Text>
+            </View>
+            <View style={styles.metricCell}>
+              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>MOVING TIME</Text>
+              <Text style={[styles.metricVal, { color: colors.ink }]}>
+                {formatDurationLabel(activity.moving_time_seconds)}
+              </Text>
+            </View>
+            <View style={styles.metricCell}>
+              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>ELEVATION / PTS</Text>
+              <Text style={[styles.metricVal, { color: colors.ink }]}>
+                {activity.elevation_gain_meters !== null
+                  ? `+${activity.elevation_gain_meters}m`
+                  : `${activity.route_points_count} pts`}
+              </Text>
+            </View>
           </View>
         </Card>
-      ) : null}
 
-      <Button
-        label="Delete activity"
-        variant="danger"
-        icon="trash-outline"
-        loading={deleteMutation.isPending}
-        onPress={confirmDelete}
-      />
-    </ScrollView>
+        {memberships.length > 0 ? (
+          <Card style={{ gap: 10 }}>
+            <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+              Community leaderboard link
+            </Text>
+            <Text style={[styles.helper, { color: colors.inkMuted }]}>
+              Choose which community leaderboard includes this run.
+            </Text>
+            <View style={styles.chipWrap}>
+              <Pressable
+                disabled={busy}
+                onPress={() => void handleLink(null)}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor:
+                      activity.community_id === null ? colors.accent : colors.surfaceMuted,
+                  },
+                ]}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: '800',
+                    color: activity.community_id === null ? colors.accentFg : colors.ink,
+                  }}
+                >
+                  Personal only
+                </Text>
+              </Pressable>
+              {memberships.map((m) => {
+                const active = activity.community_id === m.community_id;
+                return (
+                  <Pressable
+                    key={m.community_id}
+                    disabled={busy}
+                    onPress={() => void handleLink(m.community_id)}
+                    style={[
+                      styles.chip,
+                      { backgroundColor: active ? colors.accent : colors.surfaceMuted },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '800',
+                        color: active ? colors.accentFg : colors.ink,
+                      }}
+                    >
+                      {m.community_name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
+        ) : null}
+
+        <Button
+          label="Delete activity"
+          variant="danger"
+          icon="trash-outline"
+          loading={deleteMutation.isPending}
+          onPress={confirmDelete}
+        />
+      </View>
+      </ScrollView>
+    </AppBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: {
+    paddingBottom: 118,
+  },
+  mapHero: {
+    height: 320,
+    width: '100%',
+    position: 'relative',
+  },
+  mapOverlay: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 14,
+  },
+  overlayPill: {
+    borderRadius: 20,
+  },
+  overlayContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+  },
+  overlayDivider: {
+    width: 1,
+    height: 30,
+    marginHorizontal: 14,
+  },
+  overlayLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  overlayHero: {
+    fontSize: 20,
+    fontWeight: '900',
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  bodyPad: {
     padding: 16,
     gap: 14,
-    paddingBottom: 36,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -248,10 +322,11 @@ const styles = StyleSheet.create({
   },
   dateText: {
     fontSize: 12,
+    fontWeight: '600',
   },
   title: {
-    fontSize: 21,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: '900',
   },
   notes: {
     fontSize: 14,
@@ -262,25 +337,25 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     borderTopWidth: 1,
     paddingTop: 12,
-    rowGap: 12,
+    rowGap: 14,
   },
   metricCell: {
     width: '50%',
   },
   metricLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    textTransform: 'uppercase',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
   metricVal: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '800',
-    marginTop: 2,
+    marginTop: 3,
     fontVariant: ['tabular-nums'],
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   helper: {
     fontSize: 13,

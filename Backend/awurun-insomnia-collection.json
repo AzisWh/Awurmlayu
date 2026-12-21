@@ -86,7 +86,7 @@
       "parameters": [],
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"email\": \"owner@awurawurun.test\",\n  \"password\": \"OwnerPassword123!\",\n  \"device_name\": \"insomnia-web\"\n}"
+        "text": "{\n  \"email\": \"owner@playon.test\",\n  \"password\": \"OwnerPassword123!\",\n  \"device_name\": \"insomnia-web\"\n}"
       },
       "authentication": {},
       "metaSortKey": -980
@@ -112,7 +112,7 @@
       "parameters": [],
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"email\": \"admin@awurawurun.test\",\n  \"password\": \"AdminPassword123!\",\n  \"device_name\": \"insomnia-web\"\n}"
+        "text": "{\n  \"email\": \"admin@playon.test\",\n  \"password\": \"AdminPassword123!\",\n  \"device_name\": \"insomnia-web\"\n}"
       },
       "authentication": {},
       "metaSortKey": -970
@@ -138,7 +138,7 @@
       "parameters": [],
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"email\": \"member@awurawurun.test\",\n  \"password\": \"MemberPassword123!\",\n  \"device_name\": \"insomnia-mobile\"\n}"
+        "text": "{\n  \"email\": \"member@playon.test\",\n  \"password\": \"MemberPassword123!\",\n  \"device_name\": \"insomnia-mobile\"\n}"
       },
       "authentication": {},
       "metaSortKey": -960
@@ -164,7 +164,7 @@
       "parameters": [],
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"name\": \"New Runner\",\n  \"email\": \"runner1@awurawurun.test\",\n  \"password\": \"Password123!\",\n  \"role\": \"member\",\n  \"device_name\": \"insomnia\"\n}"
+        "text": "{\n  \"name\": \"New Runner\",\n  \"email\": \"runner1@playon.test\",\n  \"password\": \"Password123!\",\n  \"role\": \"member\",\n  \"device_name\": \"insomnia\"\n}"
       },
       "authentication": {},
       "metaSortKey": -950
@@ -273,7 +273,7 @@
       "parameters": [],
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"name\": \"Demo Owner\",\n  \"email\": \"owner@awurawurun.test\"\n}"
+        "text": "{\n  \"name\": \"Demo Owner\",\n  \"email\": \"owner@playon.test\"\n}"
       },
       "authentication": {
         "type": "bearer",
@@ -401,7 +401,7 @@
       "parameters": [],
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"name\": \"Community Coordinator\",\n  \"email\": \"coordinator@awurawurun.test\",\n  \"password\": \"Password123!\",\n  \"role\": \"admin\"\n}"
+        "text": "{\n  \"name\": \"Community Coordinator\",\n  \"email\": \"coordinator@playon.test\",\n  \"password\": \"Password123!\",\n  \"role\": \"admin\"\n}"
       },
       "authentication": {
         "type": "bearer",
@@ -753,7 +753,7 @@
       "parameters": [],
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"email\": \"runner1@awurawurun.test\",\n  \"role\": \"member\"\n}"
+        "text": "{\n  \"email\": \"runner1@playon.test\",\n  \"role\": \"member\"\n}"
       },
       "authentication": {
         "type": "bearer",

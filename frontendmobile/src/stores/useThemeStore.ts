@@ -1,4 +1,3 @@
-import { Appearance } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
 import { DARK_PALETTE, LIGHT_PALETTE, type Palette, type ThemeMode } from '../theme/tokens';
@@ -9,7 +8,8 @@ function paletteFor(mode: ThemeMode): Palette {
   return mode === 'dark' ? DARK_PALETTE : LIGHT_PALETTE;
 }
 
-const initialMode: ThemeMode = Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
+// Default to sleek sporty dark mode on mobile; user can toggle light mode anytime
+const initialMode: ThemeMode = 'dark';
 
 interface ThemeState {
   mode: ThemeMode;

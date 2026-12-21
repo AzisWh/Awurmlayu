@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiError } from '../../api/client';
 import {
@@ -18,6 +19,8 @@ import {
 } from '../../hooks/useCommunities';
 import type { LeaderboardPeriod } from '../../services/communityService';
 import { useThemeStore } from '../../stores/useThemeStore';
+import { AppBackdrop } from '../../components/AppBackdrop';
+import { GlassSurface } from '../../components/GlassSurface';
 import { Badge, Card, StateBox } from '../../components/UiPrimitives';
 import {
   formatDateTime,
@@ -82,36 +85,41 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
   const leaderboard = leaderboardQuery.data ?? null;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <View
-        style={[
-          styles.tabBar,
-          { borderBottomColor: colors.border, backgroundColor: colors.surface },
-        ]}
-      >
-        {(
-          [
-            { key: 'schedules', label: 'Schedules' },
-            { key: 'events', label: 'Events' },
-            { key: 'leaderboard', label: 'Leaderboard' },
-          ] as { key: TabKey; label: string }[]
-        ).map((tab) => {
-          const active = activeTab === tab.key;
-          return (
-            <Pressable
-              key={tab.key}
-              onPress={() => setActiveTab(tab.key)}
-              style={[
-                styles.tabItem,
-                active && { borderBottomColor: colors.accent, borderBottomWidth: 2 },
-              ]}
-            >
-              <Text style={[styles.tabText, { color: active ? colors.accent : colors.inkMuted }]}>
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+    <AppBackdrop>
+      <View style={styles.segmentWrap}>
+        <GlassSurface style={styles.segmentShell} contentStyle={styles.segmentRow}>
+          {(
+            [
+              { key: 'schedules', label: 'Schedules' },
+              { key: 'events', label: 'Events' },
+              { key: 'leaderboard', label: 'Leaderboard' },
+            ] as { key: TabKey; label: string }[]
+          ).map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setActiveTab(tab.key);
+                }}
+                style={[
+                  styles.segmentBtn,
+                  active && { backgroundColor: colors.accent },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    { color: active ? colors.accentFg : colors.inkMuted },
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </GlassSurface>
       </View>
 
       <ScrollView
@@ -148,7 +156,9 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
           </Card>
         ) : activeTab === 'schedules' ? (
           <>
-            <Text style={[styles.sectionTitle, { color: colors.ink }]}>Upcoming group runs</Text>
+            <Text style={[styles.sectionTitle, { color: colors.inkMuted }]}>
+              UPCOMING GROUP RUNS
+            </Text>
             {schedules.length === 0 ? (
               <Card>
                 <StateBox
@@ -161,10 +171,12 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
               schedules.map((s) => (
                 <Card key={s.id} style={{ gap: 8 }}>
                   <View style={styles.rowBetween}>
-                    <Text style={[styles.itemTitle, { color: colors.ink }]}>{s.title}</Text>
+                    <Text style={[styles.itemTitle, { color: colors.ink, flex: 1 }]}>
+                      {s.title}
+                    </Text>
                     <Badge
                       label={formatEnumLabel(s.status)}
-                      tone={s.status === 'scheduled' ? 'success' : 'neutral'}
+                      tone={s.status === 'scheduled' ? 'volt' : 'neutral'}
                     />
                   </View>
                   <Text style={[styles.metaLine, { color: colors.inkMuted }]}>
@@ -178,9 +190,7 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
                       </Text>
                     ) : null}
                     {s.distance_km ? (
-                      <Text style={[styles.chipText, { color: colors.ink, fontWeight: '700' }]}>
-                        {s.distance_km} km
-                      </Text>
+                      <Badge label={`${s.distance_km} KM`} tone="accent" />
                     ) : null}
                     {s.difficulty ? <Badge label={formatEnumLabel(s.difficulty)} /> : null}
                   </View>
@@ -190,8 +200,8 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
 
             {recurring.length > 0 ? (
               <>
-                <Text style={[styles.sectionTitle, { color: colors.ink, marginTop: 8 }]}>
-                  Recurring weekly rules
+                <Text style={[styles.sectionTitle, { color: colors.inkMuted, marginTop: 8 }]}>
+                  RECURRING WEEKLY RULES
                 </Text>
                 {recurring.map((r) => (
                   <Card key={r.id} style={{ gap: 6 }}>
@@ -227,13 +237,14 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
                     eventTitle: ev.title,
                   })
                 }
-                style={({ pressed }) => ({ opacity: pressed ? 0.88 : 1 })}
+                style={({ pressed }) => ({ opacity: pressed ? 0.86 : 1 })}
               >
                 <Card style={{ gap: 8 }}>
                   <View style={styles.rowBetween}>
-                    <Text style={[styles.itemTitle, { color: colors.ink, flex: 1 }]}>
-                      {ev.title}
-                    </Text>
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Badge label="RACE EVENT" tone="accent" />
+                      <Text style={[styles.itemTitle, { color: colors.ink }]}>{ev.title}</Text>
+                    </View>
                     <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
                   </View>
                   <Text style={[styles.metaLine, { color: colors.inkMuted }]}>
@@ -261,7 +272,10 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
                 return (
                   <Pressable
                     key={opt.value}
-                    onPress={() => setPeriod(opt.value)}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setPeriod(opt.value);
+                    }}
                     style={[
                       styles.periodPill,
                       {
@@ -273,8 +287,8 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
                     <Text
                       style={{
                         fontSize: 13,
-                        fontWeight: '700',
-                        color: selected ? colors.accentFg : colors.ink,
+                        fontWeight: '800',
+                        color: selected ? colors.accentFg : colors.inkMuted,
                       }}
                     >
                       {opt.label}
@@ -289,66 +303,114 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
                 <StateBox
                   kind="empty"
                   title="No runs logged for this period"
-                  description="Record a GPS run or import a GPX file linked to this community to appear on the leaderboard."
+                  description="Record a GPS run or import a GPX file linked to this community to claim #1."
                 />
               </Card>
             ) : (
               <Card style={{ padding: 0, overflow: 'hidden' }}>
-                {leaderboard.entries.map((entry, idx) => (
-                  <View
-                    key={entry.user_id}
-                    style={[
-                      styles.lbRow,
-                      idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
-                    ]}
-                  >
-                    <Text style={[styles.lbRank, { color: colors.accent }]}>#{entry.rank}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.lbName, { color: colors.ink }]}>{entry.user_name}</Text>
-                      <Text style={[styles.lbSub, { color: colors.inkMuted }]}>
-                        {entry.activities_count} runs ·{' '}
-                        {formatDurationLabel(entry.total_moving_time_seconds)} ·{' '}
-                        {formatPace(entry.average_pace_sec_per_km)}
+                {leaderboard.entries.map((entry, idx) => {
+                  const isFirst = entry.rank === 1;
+                  const isTopThree = entry.rank <= 3;
+                  return (
+                    <View
+                      key={entry.user_id}
+                      style={[
+                        styles.lbRow,
+                        idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.rankBadge,
+                          {
+                            backgroundColor: isFirst
+                              ? colors.voltSoft
+                              : isTopThree
+                                ? colors.accentSoft
+                                : colors.surfaceMuted,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.lbRank,
+                            {
+                              color: isFirst
+                                ? colors.voltSoftInk
+                                : isTopThree
+                                  ? colors.accentSoftInk
+                                  : colors.inkMuted,
+                            },
+                          ]}
+                        >
+                          #{entry.rank}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.lbName, { color: colors.ink }]}>
+                          {entry.user_name}
+                        </Text>
+                        <Text style={[styles.lbSub, { color: colors.inkMuted }]}>
+                          {entry.activities_count} runs ·{' '}
+                          {formatDurationLabel(entry.total_moving_time_seconds)} ·{' '}
+                          {formatPace(entry.average_pace_sec_per_km)}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[
+                          styles.lbDist,
+                          { color: isFirst ? colors.voltSoftInk : colors.ink },
+                        ]}
+                      >
+                        {entry.total_distance_km.toFixed(2)} km
                       </Text>
                     </View>
-                    <Text style={[styles.lbDist, { color: colors.ink }]}>
-                      {entry.total_distance_km.toFixed(2)} km
-                    </Text>
-                  </View>
-                ))}
+                  );
+                })}
               </Card>
             )}
           </View>
         )}
       </ScrollView>
-    </View>
+    </AppBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  tabBar: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
+  segmentWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 6,
   },
-  tabItem: {
+  segmentShell: {
+    borderRadius: 999,
+  },
+  segmentRow: {
+    flexDirection: 'row',
+    padding: 4,
+    gap: 4,
+  },
+  segmentBtn: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 40,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabText: {
-    fontSize: 14,
-    fontWeight: '700',
+  segmentText: {
+    fontSize: 13,
+    fontWeight: '800',
   },
   scroll: {
     padding: 16,
     gap: 12,
-    paddingBottom: 32,
+    paddingBottom: 118,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -357,8 +419,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   itemTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '800',
   },
   metaLine: {
     fontSize: 13,
@@ -369,7 +431,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     marginTop: 2,
   },
   chipText: {
@@ -381,7 +443,7 @@ const styles = StyleSheet.create({
   },
   periodPill: {
     minHeight: 40,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',
@@ -393,15 +455,21 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 12,
   },
+  rankBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   lbRank: {
-    width: 30,
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '900',
     fontVariant: ['tabular-nums'],
   },
   lbName: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   lbSub: {
     fontSize: 12,
@@ -409,8 +477,8 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   lbDist: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '900',
     fontVariant: ['tabular-nums'],
   },
 });

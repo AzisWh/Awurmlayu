@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
 import { Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
 import { ApiError, buildAbsoluteUrl, getAuthHeaders } from '../../api/client';
 import {
   useCancelRegistrationMutation,
@@ -9,6 +11,8 @@ import {
   useRegisterEventMutation,
 } from '../../hooks/useEvents';
 import { useThemeStore } from '../../stores/useThemeStore';
+import { AppBackdrop } from '../../components/AppBackdrop';
+import { GlassSurface } from '../../components/GlassSurface';
 import { Badge, Button, Card, StateBox } from '../../components/UiPrimitives';
 import { RouteMap } from '../../components/RouteMap';
 import { formatDateTime } from '../../utils/format';
@@ -34,6 +38,7 @@ export function EventDetailScreen({ route, navigation }: Props) {
   const handleRegister = async () => {
     try {
       await registerMutation.mutateAsync();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert('Registered', 'You are registered for this event.');
     } catch (err) {
       Alert.alert(
@@ -65,15 +70,17 @@ export function EventDetailScreen({ route, navigation }: Props) {
 
   if (eventQuery.isLoading || regQuery.isLoading) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.bg, padding: 16 }]}>
-        <Card>
-          <StateBox
-            kind="loading"
-            title="Loading event"
-            description="Fetching schedule, poster, and your registration status."
-          />
-        </Card>
-      </View>
+      <AppBackdrop>
+        <View style={{ padding: 16 }}>
+          <Card>
+            <StateBox
+              kind="loading"
+              title="Loading event"
+              description="Fetching schedule, poster, and your registration status."
+            />
+          </Card>
+        </View>
+      </AppBackdrop>
     );
   }
 
@@ -83,35 +90,35 @@ export function EventDetailScreen({ route, navigation }: Props) {
 
   if (err || !ev) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.bg, padding: 16 }]}>
-        <Card>
-          <StateBox
-            kind="error"
-            title="Could not load event"
-            description={err instanceof ApiError ? err.firstError() : err?.message || 'Event not found.'}
-            actionLabel="Retry"
-            onAction={() => {
-              void eventQuery.refetch();
-              void regQuery.refetch();
-            }}
-          />
-        </Card>
-      </View>
+      <AppBackdrop>
+        <View style={{ padding: 16 }}>
+          <Card>
+            <StateBox
+              kind="error"
+              title="Could not load event"
+              description={
+                err instanceof ApiError ? err.firstError() : err?.message || 'Event not found.'
+              }
+              actionLabel="Retry"
+              onAction={() => {
+                void eventQuery.refetch();
+                void regQuery.refetch();
+              }}
+            />
+          </Card>
+        </View>
+      </AppBackdrop>
     );
   }
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: colors.bg }]}
-      contentContainerStyle={styles.scroll}
-    >
+    <AppBackdrop>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.scroll}
+      >
       {ev.poster_url ? (
-        <View
-          style={[
-            styles.posterWrap,
-            { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
-          ]}
-        >
+        <View style={[styles.posterWrap, { backgroundColor: colors.surfaceMuted }]}>
           <Image
             source={{
               uri: buildAbsoluteUrl(ev.poster_url),
@@ -120,106 +127,147 @@ export function EventDetailScreen({ route, navigation }: Props) {
             style={styles.poster}
             resizeMode="cover"
           />
+          <LinearGradient
+            colors={['rgba(11,12,15,0.0)', 'rgba(11,12,15,0.75)']}
+            style={styles.posterScrim}
+          />
+          <View style={styles.posterBadgeRow}>
+            <Badge
+              label={reg?.is_registered ? 'REGISTERED' : 'OPEN FOR RSVP'}
+              tone={reg?.is_registered ? 'volt' : 'accent'}
+            />
+            {reg?.is_checked_in ? <Badge label="CHECKED IN" tone="success" /> : null}
+          </View>
         </View>
       ) : null}
 
-      <Card style={{ gap: 12 }}>
-        <View style={styles.badgeRow}>
-          <Badge
-            label={reg?.is_registered ? 'Registered' : 'Open for RSVP'}
-            tone={reg?.is_registered ? 'success' : 'accent'}
-          />
-          {reg?.is_checked_in ? <Badge label="Checked in" tone="accent" /> : null}
-        </View>
+      <View style={styles.bodyPad}>
+        <GlassSurface style={styles.rsvpGlass} contentStyle={styles.rsvpContent}>
+          {!ev.poster_url ? (
+            <View style={styles.badgeRow}>
+              <Badge
+                label={reg?.is_registered ? 'REGISTERED' : 'OPEN FOR RSVP'}
+                tone={reg?.is_registered ? 'volt' : 'accent'}
+              />
+              {reg?.is_checked_in ? <Badge label="CHECKED IN" tone="success" /> : null}
+            </View>
+          ) : null}
 
-        <Text style={[styles.title, { color: colors.ink }]}>{ev.title}</Text>
-        <Text style={[styles.meta, { color: colors.inkMuted }]}>{ev.community.name}</Text>
+          <Text style={[styles.title, { color: colors.ink }]}>{ev.title}</Text>
+          <Text style={[styles.meta, { color: colors.inkMuted }]}>{ev.community.name}</Text>
 
-        {reg ? (
-          <Text style={[styles.capacityText, { color: colors.ink }]}>
-            {reg.registered_count}
-            {reg.capacity ? ` / ${reg.capacity}` : ''} runners registered
+          {reg ? (
+            <Text style={[styles.capacityText, { color: colors.accentSoftInk }]}>
+              {reg.registered_count}
+              {reg.capacity ? ` / ${reg.capacity}` : ''} runners registered
+            </Text>
+          ) : null}
+
+          {reg?.is_registered ? (
+            <Button
+              label="Cancel registration"
+              variant="secondary"
+              icon="close-circle-outline"
+              loading={busy}
+              onPress={handleCancel}
+            />
+          ) : (
+            <Button
+              label="REGISTER FOR EVENT"
+              variant="primary"
+              icon="checkmark-circle"
+              haptic="medium"
+              loading={busy}
+              onPress={() => void handleRegister()}
+            />
+          )}
+        </GlassSurface>
+
+        <Card style={{ gap: 12 }}>
+          <Text style={[styles.sectionHeading, { color: colors.inkMuted }]}>
+            SCHEDULE & VENUE
           </Text>
-        ) : null}
-
-        {reg?.is_registered ? (
-          <Button
-            label="Cancel registration"
-            variant="secondary"
-            icon="close-circle-outline"
-            loading={busy}
-            onPress={handleCancel}
-          />
-        ) : (
-          <Button
-            label="Register for event"
-            variant="primary"
-            icon="checkmark-circle-outline"
-            loading={busy}
-            onPress={() => void handleRegister()}
-          />
-        )}
-      </Card>
-
-      <Card style={{ gap: 10 }}>
-        <Text style={[styles.sectionHeading, { color: colors.ink }]}>Schedule & venue</Text>
-        <View style={styles.detailRow}>
-          <Text style={[styles.detailLabel, { color: colors.inkMuted }]}>Starts</Text>
-          <Text style={[styles.detailValue, { color: colors.ink }]}>
-            {formatDateTime(ev.starts_at, ev.timezone)}
-          </Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={[styles.detailLabel, { color: colors.inkMuted }]}>Ends</Text>
-          <Text style={[styles.detailValue, { color: colors.ink }]}>
-            {formatDateTime(ev.ends_at, ev.timezone)}
-          </Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={[styles.detailLabel, { color: colors.inkMuted }]}>Venue</Text>
-          <Text style={[styles.detailValue, { color: colors.ink }]}>{ev.location_name}</Text>
-        </View>
-        {ev.location_address ? (
           <View style={styles.detailRow}>
-            <Text style={[styles.detailLabel, { color: colors.inkMuted }]}>Address</Text>
-            <Text style={[styles.detailValue, { color: colors.ink }]}>{ev.location_address}</Text>
+            <Text style={[styles.detailLabel, { color: colors.inkMuted }]}>STARTS</Text>
+            <Text style={[styles.detailValue, { color: colors.ink }]}>
+              {formatDateTime(ev.starts_at, ev.timezone)}
+            </Text>
           </View>
-        ) : null}
-        {ev.description ? (
-          <View style={{ marginTop: 6, gap: 4 }}>
-            <Text style={[styles.detailLabel, { color: colors.inkMuted }]}>About</Text>
-            <Text style={[styles.descText, { color: colors.ink }]}>{ev.description}</Text>
+          <View style={styles.detailRow}>
+            <Text style={[styles.detailLabel, { color: colors.inkMuted }]}>ENDS</Text>
+            <Text style={[styles.detailValue, { color: colors.ink }]}>
+              {formatDateTime(ev.ends_at, ev.timezone)}
+            </Text>
           </View>
-        ) : null}
-      </Card>
+          <View style={styles.detailRow}>
+            <Text style={[styles.detailLabel, { color: colors.inkMuted }]}>VENUE</Text>
+            <Text style={[styles.detailValue, { color: colors.ink }]}>{ev.location_name}</Text>
+          </View>
+          {ev.location_address ? (
+            <View style={styles.detailRow}>
+              <Text style={[styles.detailLabel, { color: colors.inkMuted }]}>ADDRESS</Text>
+              <Text style={[styles.detailValue, { color: colors.ink }]}>{ev.location_address}</Text>
+            </View>
+          ) : null}
+          {ev.description ? (
+            <View style={{ marginTop: 4, gap: 4 }}>
+              <Text style={[styles.detailLabel, { color: colors.inkMuted }]}>ABOUT</Text>
+              <Text style={[styles.descText, { color: colors.ink }]}>{ev.description}</Text>
+            </View>
+          ) : null}
+        </Card>
 
-      {ev.latitude !== null && ev.longitude !== null ? (
-        <RouteMap
-          points={[[ev.latitude, ev.longitude]]}
-          pinLabel={ev.location_name}
-          height={210}
-        />
-      ) : null}
-    </ScrollView>
+        {ev.latitude !== null && ev.longitude !== null ? (
+          <RouteMap
+            points={[[ev.latitude, ev.longitude]]}
+            pinLabel={ev.location_name}
+            height={220}
+          />
+        ) : null}
+      </View>
+      </ScrollView>
+    </AppBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: {
-    padding: 16,
-    gap: 14,
-    paddingBottom: 36,
+    paddingBottom: 118,
   },
   posterWrap: {
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: 'hidden',
-    height: 220,
+    height: 260,
+    width: '100%',
+    position: 'relative',
   },
   poster: {
     width: '100%',
     height: '100%',
+  },
+  posterScrim: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 110,
+  },
+  posterBadgeRow: {
+    position: 'absolute',
+    left: 16,
+    bottom: 14,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  bodyPad: {
+    padding: 16,
+    gap: 14,
+  },
+  rsvpGlass: {
+    borderRadius: 22,
+  },
+  rsvpContent: {
+    padding: 18,
+    gap: 10,
   },
   badgeRow: {
     flexDirection: 'row',
@@ -227,31 +275,34 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: {
-    fontSize: 21,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: '900',
   },
   meta: {
     fontSize: 14,
+    fontWeight: '600',
   },
   capacityText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   sectionHeading: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
   },
   detailRow: {
     gap: 2,
   },
   detailLabel: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
   detailValue: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   descText: {

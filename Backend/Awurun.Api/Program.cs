@@ -118,14 +118,27 @@ if (!builder.Environment.IsEnvironment("Testing"))
 
 var app = builder.Build();
 
-// Seed demo data automatically in Development (when DB is ready)
-if (app.Environment.IsDevelopment())
+// Auto-migrate and/or seed demo data on startup (skip in test environment)
+if (!app.Environment.IsEnvironment("Testing"))
 {
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    if (await db.Database.CanConnectAsync())
+    var autoMigrate = app.Configuration.GetValue("Database:AutoMigrate", false);
+    var seedDemoData = app.Environment.IsDevelopment()
+        || app.Configuration.GetValue("Database:SeedDemoData", false);
+
+    if (autoMigrate || seedDemoData)
     {
-        await DbSeeder.SeedAsync(db);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        if (autoMigrate)
+        {
+            await db.Database.MigrateAsync();
+        }
+
+        if (seedDemoData && await db.Database.CanConnectAsync())
+        {
+            await DbSeeder.SeedAsync(db);
+        }
     }
 }
 
@@ -133,7 +146,7 @@ if (app.Environment.IsDevelopment())
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseCors("AwurunClients");
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue("OpenApi:Enabled", false))
 {
     app.MapOpenApi();
     app.MapScalarApiReference("/docs", options =>
