@@ -119,26 +119,37 @@ if (!builder.Environment.IsEnvironment("Testing"))
 
 var app = builder.Build();
 
-// Auto-migrate and/or seed demo data on startup (skip in test environment)
+// Auto-migrate, seed demo data (dev), and ensure curated routes exist (skip in test environment)
 if (!app.Environment.IsEnvironment("Testing"))
 {
     var autoMigrate = app.Configuration.GetValue("Database:AutoMigrate", false);
     var seedDemoData = app.Environment.IsDevelopment()
         || app.Configuration.GetValue("Database:SeedDemoData", false);
 
-    if (autoMigrate || seedDemoData)
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+    if (autoMigrate)
     {
-        using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.MigrateAsync();
+    }
 
-        if (autoMigrate)
-        {
-            await db.Database.MigrateAsync();
-        }
-
-        if (seedDemoData && await db.Database.CanConnectAsync())
+    if (await db.Database.CanConnectAsync())
+    {
+        if (seedDemoData)
         {
             await DbSeeder.SeedAsync(db);
+        }
+        else
+        {
+            try
+            {
+                await DbSeeder.SeedRecommendedRoutesAsync(db);
+            }
+            catch (Exception ex)
+            {
+                app.Logger.LogWarning(ex, "Skipped recommended routes seeding on startup.");
+            }
         }
     }
 }
