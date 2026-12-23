@@ -20,6 +20,12 @@ public class RunningActivity
     public DateTime StartsAt { get; set; }
     public string Timezone { get; set; } = "UTC";
     public string? RoutePointsJson { get; set; }
+    public RunMode RunMode { get; set; } = RunMode.Classic;
+    public RankedTier? RankedTier { get; set; }
+    public long? RecommendedRouteId { get; set; }
+    public bool RankedCompleted { get; set; }
+    public int XpEarned { get; set; }
+    public double? RouteMatchPercent { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
@@ -27,6 +33,7 @@ public class RunningActivity
     public Community? Community { get; set; }
     public RunningSchedule? RunningSchedule { get; set; }
     public Event? Event { get; set; }
+    public RecommendedRoute? RecommendedRoute { get; set; }
 
     public double[][] GetRoutePoints()
     {

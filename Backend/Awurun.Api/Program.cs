@@ -108,6 +108,7 @@ builder.Services.AddScoped<OccurrenceGenerationService>();
 builder.Services.AddScoped<RecurringScheduleService>();
 builder.Services.AddScoped<EventService>();
 builder.Services.AddScoped<EventRegistrationService>();
+builder.Services.AddScoped<RankedEvaluationService>();
 builder.Services.AddScoped<RunningActivityService>();
 
 // Background occurrence generator (skip in test environment)

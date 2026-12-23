@@ -7,12 +7,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Awurun.Api.Services;
 
-public class RunningActivityService(AppDbContext db, AuthorizationService auth)
+public class RunningActivityService(
+    AppDbContext db,
+    AuthorizationService auth,
+    RankedEvaluationService rankedService)
 {
     private const long MaxGpxBytes = 10 * 1024 * 1024; // 10 MB
     private const int MaxStoredPoints = 500;
 
-    public async Task<RunningActivity> CreateAsync(User actor, CreateActivityRequest req, CancellationToken ct = default)
+    public async Task<(RunningActivity Activity, RankedEvaluationResultDto? RankedResult)> CreateAsync(
+        User actor,
+        CreateActivityRequest req,
+        CancellationToken ct = default)
     {
         if (req.MovingTimeSeconds <= 0)
         {
@@ -24,6 +30,9 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
         {
             throw new DomainException("Source must be gps, gpx, or manual.", "source");
         }
+
+        var (runMode, rankedTier, recommendedRoute) = await ResolveRankedInputsAsync(
+            req.RunMode, req.RankedTier, req.RecommendedRouteId, ct);
 
         var timezone = string.IsNullOrWhiteSpace(req.Timezone) ? "UTC" : req.Timezone.Trim();
         TimezoneHelper.ResolveTimezone(timezone);
@@ -47,6 +56,8 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
         var (communityId, scheduleId, eventId) = await ResolveAndValidateLinksAsync(
             actor, req.CommunityId, req.RunningScheduleId, req.EventId, ct);
 
+        var clampedElevation = ClampElevationGain(req.ElevationGainMeters, distanceMeters);
+
         var activity = new RunningActivity
         {
             UserId = actor.Id,
@@ -60,9 +71,12 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
             MovingTimeSeconds = req.MovingTimeSeconds,
             ElapsedTimeSeconds = elapsed,
             AveragePaceSecPerKm = ComputePaceSecPerKm(distanceMeters, req.MovingTimeSeconds),
-            ElevationGainMeters = req.ElevationGainMeters.HasValue ? Math.Round(req.ElevationGainMeters.Value, 1) : null,
+            ElevationGainMeters = clampedElevation,
             StartsAt = parsedStart.UtcDateTime,
             Timezone = timezone,
+            RunMode = runMode,
+            RankedTier = rankedTier,
+            RecommendedRouteId = recommendedRoute?.Id,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -71,10 +85,20 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
         db.RunningActivities.Add(activity);
         await db.SaveChangesAsync(ct);
 
-        return await LoadActivityWithNavAsync(activity.Id, ct);
+        var rankedResult = await rankedService.EvaluateAndApplyAsync(activity, recommendedRoute, points, ct);
+        if (rankedResult is not null)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+
+        var loaded = await LoadActivityWithNavAsync(activity.Id, ct);
+        return (loaded, rankedResult);
     }
 
-    public async Task<RunningActivity> ImportGpxAsync(User actor, ImportGpxFormRequest req, CancellationToken ct = default)
+    public async Task<(RunningActivity Activity, RankedEvaluationResultDto? RankedResult)> ImportGpxAsync(
+        User actor,
+        ImportGpxFormRequest req,
+        CancellationToken ct = default)
     {
         if (req.File is null || req.File.Length <= 0 || req.File.Length > MaxGpxBytes)
         {
@@ -86,6 +110,9 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
         {
             throw new DomainException("Only .gpx files are supported for import.", "file");
         }
+
+        var (runMode, rankedTier, recommendedRoute) = await ResolveRankedInputsAsync(
+            req.RunMode, req.RankedTier, req.RecommendedRouteId, ct);
 
         XDocument doc;
         try
@@ -131,7 +158,6 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
         }
 
         var distanceMeters = 0.0;
-        var elevationGain = 0.0;
         var movingSeconds = 0.0;
 
         for (var i = 1; i < trackPoints.Count; i++)
@@ -146,15 +172,6 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
                 distanceMeters += stepMeters;
             }
 
-            if (prev.Elevation.HasValue && curr.Elevation.HasValue)
-            {
-                var deltaEle = curr.Elevation.Value - prev.Elevation.Value;
-                if (deltaEle > 0.5)
-                {
-                    elevationGain += deltaEle;
-                }
-            }
-
             if (prev.TimeUtc.HasValue && curr.TimeUtc.HasValue)
             {
                 var dt = (curr.TimeUtc.Value - prev.TimeUtc.Value).TotalSeconds;
@@ -165,6 +182,8 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
                 }
             }
         }
+
+        var elevationGain = CalculateSmoothedElevationGain(trackPoints);
 
         if (distanceMeters <= 0)
         {
@@ -193,6 +212,7 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
 
         var rawCoords = trackPoints.Select(p => new[] { p.Lat, p.Lon }).ToArray();
         var simplifiedCoords = SanitizeAndDownsample(rawCoords);
+        var clampedElevation = ClampElevationGain(elevationGain > 0 ? elevationGain : null, distanceMeters);
 
         var activity = new RunningActivity
         {
@@ -207,9 +227,12 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
             MovingTimeSeconds = finalMovingSeconds,
             ElapsedTimeSeconds = Math.Max(finalMovingSeconds, elapsedSeconds),
             AveragePaceSecPerKm = ComputePaceSecPerKm(distanceMeters, finalMovingSeconds),
-            ElevationGainMeters = elevationGain > 0 ? Math.Round(elevationGain, 1) : null,
+            ElevationGainMeters = clampedElevation,
             StartsAt = firstTime,
             Timezone = timezone,
+            RunMode = runMode,
+            RankedTier = rankedTier,
+            RecommendedRouteId = recommendedRoute?.Id,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -218,7 +241,14 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
         db.RunningActivities.Add(activity);
         await db.SaveChangesAsync(ct);
 
-        return await LoadActivityWithNavAsync(activity.Id, ct);
+        var rankedResult = await rankedService.EvaluateAndApplyAsync(activity, recommendedRoute, simplifiedCoords, ct);
+        if (rankedResult is not null)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+
+        var loaded = await LoadActivityWithNavAsync(activity.Id, ct);
+        return (loaded, rankedResult);
     }
 
     public async Task<RunningActivity> LinkAsync(User actor, long activityId, LinkActivityRequest req, CancellationToken ct = default)
@@ -253,8 +283,16 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
             throw new ForbiddenException("You can only delete your own running activities.");
         }
 
+        var wasRankedCompleted = activity.RunMode == RunMode.Ranked && activity.RankedCompleted;
+        var ownerUserId = activity.UserId;
+
         db.RunningActivities.Remove(activity);
         await db.SaveChangesAsync(ct);
+
+        if (wasRankedCompleted)
+        {
+            await rankedService.RecalculateUserProfileAsync(ownerUserId, ct);
+        }
     }
 
     public async Task<RunningActivity> LoadActivityWithNavAsync(long id, CancellationToken ct = default) =>
@@ -262,7 +300,147 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
             .Include(a => a.Community)
             .Include(a => a.RunningSchedule)
             .Include(a => a.Event)
+            .Include(a => a.RecommendedRoute)
             .FirstAsync(a => a.Id == id, ct);
+
+    private async Task<(RunMode Mode, RankedTier? Tier, RecommendedRoute? Route)> ResolveRankedInputsAsync(
+        string? rawRunMode,
+        string? rawTier,
+        long? recommendedRouteId,
+        CancellationToken ct)
+    {
+        var runMode = RunMode.Classic;
+        if (!string.IsNullOrWhiteSpace(rawRunMode))
+        {
+            if (!EnumExtensions.TryParseRunMode(rawRunMode, out runMode))
+            {
+                throw new DomainException("run_mode must be classic or ranked.", "run_mode");
+            }
+        }
+
+        if (runMode == RunMode.Classic)
+        {
+            return (RunMode.Classic, null, null);
+        }
+
+        RecommendedRoute? route = null;
+        if (recommendedRouteId.HasValue)
+        {
+            route = await db.RecommendedRoutes.FirstOrDefaultAsync(r => r.Id == recommendedRouteId.Value && r.IsActive, ct)
+                ?? throw new DomainException("The specified recommended route was not found.", "recommended_route_id");
+        }
+
+        RankedTier tier;
+        if (!string.IsNullOrWhiteSpace(rawTier))
+        {
+            if (!EnumExtensions.TryParseRankedTier(rawTier, out tier))
+            {
+                throw new DomainException("ranked_tier must be beginner, medium, hard, or pace_willi.", "ranked_tier");
+            }
+
+            if (route is not null && route.Tier != tier)
+            {
+                tier = route.Tier;
+            }
+        }
+        else if (route is not null)
+        {
+            tier = route.Tier;
+        }
+        else
+        {
+            tier = RankedTier.Beginner;
+        }
+
+        return (RunMode.Ranked, tier, route);
+    }
+
+    public static double? ClampElevationGain(double? elevationGainMeters, double distanceMeters)
+    {
+        if (!elevationGainMeters.HasValue || double.IsNaN(elevationGainMeters.Value) || double.IsInfinity(elevationGainMeters.Value))
+        {
+            return null;
+        }
+
+        if (elevationGainMeters.Value <= 0)
+        {
+            return 0;
+        }
+
+        var maxPhysicalGain = Math.Max(50.0, distanceMeters * 0.35);
+        var clamped = Math.Min(elevationGainMeters.Value, maxPhysicalGain);
+        return Math.Round(clamped, 1);
+    }
+
+    private static double CalculateSmoothedElevationGain(IReadOnlyList<GpxPoint> points)
+    {
+        const double hysteresisMeters = 4.0;
+        const double maxStepSpikeMeters = 25.0;
+
+        var validEleCount = points.Count(p => p.Elevation.HasValue && !double.IsNaN(p.Elevation.Value) && !double.IsInfinity(p.Elevation.Value));
+        var windowSize = validEleCount >= 6 ? 6 : 1;
+
+        var window = new Queue<double>(windowSize);
+        double? referenceAltitude = null;
+        double? lastAcceptedRaw = null;
+        var totalGain = 0.0;
+
+        for (var i = 0; i < points.Count; i++)
+        {
+            var curr = points[i];
+            if (!curr.Elevation.HasValue || double.IsNaN(curr.Elevation.Value) || double.IsInfinity(curr.Elevation.Value))
+            {
+                continue;
+            }
+
+            // Stationary guard if timestamps are present
+            if (i > 0 && points[i - 1].TimeUtc is { } prevTime && curr.TimeUtc is { } currTime)
+            {
+                var dt = (currTime - prevTime).TotalSeconds;
+                if (dt > 0)
+                {
+                    var stepMeters = HaversineMeters(points[i - 1].Lat, points[i - 1].Lon, curr.Lat, curr.Lon);
+                    if (stepMeters / dt < 0.5)
+                    {
+                        continue;
+                    }
+                }
+            }
+
+            var rawAlt = curr.Elevation.Value;
+            if (lastAcceptedRaw.HasValue && Math.Abs(rawAlt - lastAcceptedRaw.Value) >= maxStepSpikeMeters)
+            {
+                continue;
+            }
+            lastAcceptedRaw = rawAlt;
+
+            window.Enqueue(rawAlt);
+            if (window.Count > windowSize)
+            {
+                window.Dequeue();
+            }
+
+            var smoothed = window.Average();
+            if (!referenceAltitude.HasValue)
+            {
+                referenceAltitude = smoothed;
+                continue;
+            }
+
+            var diff = smoothed - referenceAltitude.Value;
+            if (diff >= hysteresisMeters)
+            {
+                totalGain += diff;
+                referenceAltitude = smoothed;
+            }
+            else if (diff <= -hysteresisMeters)
+            {
+                referenceAltitude = smoothed;
+            }
+        }
+
+        return totalGain;
+    }
 
     private async Task<(long? CommunityId, long? ScheduleId, long? EventId)> ResolveAndValidateLinksAsync(
         User actor,
@@ -319,7 +497,10 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
         return (communityId, scheduleId, eventId);
     }
 
-    public static RunningActivityDto ToDto(RunningActivity a, bool includeRoutePoints)
+    public static RunningActivityDto ToDto(
+        RunningActivity a,
+        bool includeRoutePoints,
+        RankedEvaluationResultDto? rankedResult = null)
     {
         var points = a.GetRoutePoints();
         var utcStart = DateTime.SpecifyKind(a.StartsAt, DateTimeKind.Utc);
@@ -345,7 +526,15 @@ public class RunningActivityService(AppDbContext db, AuthorizationService auth)
             a.Timezone,
             points.Length,
             includeRoutePoints ? points : null,
-            a.CreatedAt);
+            a.CreatedAt,
+            a.RunMode.ToApiValue(),
+            a.RankedTier?.ToApiValue(),
+            a.RecommendedRouteId,
+            a.RecommendedRoute?.Name,
+            a.RankedCompleted,
+            a.XpEarned,
+            a.RouteMatchPercent,
+            rankedResult);
     }
 
     private static double? ComputePaceSecPerKm(double distanceMeters, int movingTimeSeconds) =>

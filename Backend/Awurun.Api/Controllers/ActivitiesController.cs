@@ -33,6 +33,7 @@ public class ActivitiesController(
             .Include(a => a.Community)
             .Include(a => a.RunningSchedule)
             .Include(a => a.Event)
+            .Include(a => a.RecommendedRoute)
             .Where(a => a.UserId == user.Id);
 
         if (communityId.HasValue)
@@ -68,6 +69,7 @@ public class ActivitiesController(
             .Include(a => a.Community)
             .Include(a => a.RunningSchedule)
             .Include(a => a.Event)
+            .Include(a => a.RecommendedRoute)
             .FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException("Running activity not found.");
 
@@ -89,10 +91,10 @@ public class ActivitiesController(
         CancellationToken ct)
     {
         var user = HttpContext.GetCurrentUser();
-        var created = await activityService.CreateAsync(user, req, ct);
+        var (created, rankedResult) = await activityService.CreateAsync(user, req, ct);
         return StatusCode(
             StatusCodes.Status201Created,
-            ApiResult.Ok(RunningActivityService.ToDto(created, includeRoutePoints: true), "Running activity recorded."));
+            ApiResult.Ok(RunningActivityService.ToDto(created, includeRoutePoints: true, rankedResult), "Running activity recorded."));
     }
 
     [HttpPost("activities/import-gpx")]
@@ -102,10 +104,10 @@ public class ActivitiesController(
         CancellationToken ct)
     {
         var user = HttpContext.GetCurrentUser();
-        var imported = await activityService.ImportGpxAsync(user, req, ct);
+        var (imported, rankedResult) = await activityService.ImportGpxAsync(user, req, ct);
         return StatusCode(
             StatusCodes.Status201Created,
-            ApiResult.Ok(RunningActivityService.ToDto(imported, includeRoutePoints: true), "GPX activity imported."));
+            ApiResult.Ok(RunningActivityService.ToDto(imported, includeRoutePoints: true, rankedResult), "GPX activity imported."));
     }
 
     [HttpPatch("activities/{id:long}/link")]
