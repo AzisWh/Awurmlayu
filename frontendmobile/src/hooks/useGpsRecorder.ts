@@ -135,6 +135,8 @@ export function useGpsRecorder() {
             loc.coords.accuracy ?? null,
             typeof loc.coords.altitude === 'number' ? loc.coords.altitude : null,
             typeof loc.coords.altitudeAccuracy === 'number' ? loc.coords.altitudeAccuracy : null,
+            typeof loc.coords.speed === 'number' ? loc.coords.speed : null,
+            loc.timestamp ?? Date.now(),
           );
         },
       );

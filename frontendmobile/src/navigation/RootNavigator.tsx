@@ -17,19 +17,25 @@ import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { CommunitiesScreen } from '../screens/communities/CommunitiesScreen';
 import { CommunityDetailScreen } from '../screens/communities/CommunityDetailScreen';
 import { EventDetailScreen } from '../screens/communities/EventDetailScreen';
+import { RunModeSelectScreen } from '../screens/record/RunModeSelectScreen';
+import { RankedScreen } from '../screens/record/RankedScreen';
+import { RoutePreviewScreen } from '../screens/record/RoutePreviewScreen';
 import { RecordRunScreen } from '../screens/record/RecordRunScreen';
 import { ActivitiesScreen } from '../screens/activities/ActivitiesScreen';
 import { ActivityDetailScreen } from '../screens/activities/ActivityDetailScreen';
+import { ShareActivityScreen } from '../screens/activities/ShareActivityScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import type {
   ActivitiesStackParamList,
   AuthStackParamList,
   CommunitiesStackParamList,
   MainTabParamList,
+  RecordStackParamList,
 } from './types';
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const CommunitiesStack = createNativeStackNavigator<CommunitiesStackParamList>();
+const RecordStack = createNativeStackNavigator<RecordStackParamList>();
 const ActivitiesStack = createNativeStackNavigator<ActivitiesStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
 
@@ -64,6 +70,47 @@ function CommunitiesNavigator() {
   );
 }
 
+function RecordNavigator() {
+  const colors = useThemeStore((s) => s.colors);
+  return (
+    <RecordStack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.bgGradientTop },
+        headerTintColor: colors.ink,
+        headerTitleStyle: { fontWeight: '800' },
+        headerShadowVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
+      }}
+    >
+      <RecordStack.Screen
+        name="RunModeSelect"
+        component={RunModeSelectScreen}
+        options={{ headerShown: false, title: 'Run' }}
+      />
+      <RecordStack.Screen
+        name="RankedHub"
+        component={RankedScreen}
+        options={{ title: 'Ranked' }}
+      />
+      <RecordStack.Screen
+        name="RoutePreview"
+        component={RoutePreviewScreen}
+        options={{ title: 'Route track' }}
+      />
+      <RecordStack.Screen
+        name="RecordRun"
+        component={RecordRunScreen}
+        options={{ headerShown: false, title: 'Tracker' }}
+      />
+      <RecordStack.Screen
+        name="ShareActivity"
+        component={ShareActivityScreen}
+        options={{ title: 'Share run' }}
+      />
+    </RecordStack.Navigator>
+  );
+}
+
 function ActivitiesNavigator() {
   const colors = useThemeStore((s) => s.colors);
   return (
@@ -85,6 +132,11 @@ function ActivitiesNavigator() {
         name="ActivityDetail"
         component={ActivityDetailScreen}
         options={{ title: 'Run detail' }}
+      />
+      <ActivitiesStack.Screen
+        name="ShareActivity"
+        component={ShareActivityScreen}
+        options={{ title: 'Share run' }}
       />
     </ActivitiesStack.Navigator>
   );
@@ -210,7 +262,7 @@ function MainTabs() {
       />
       <Tabs.Screen
         name="RecordTab"
-        component={RecordRunScreen}
+        component={RecordNavigator}
         options={{ title: 'Record' }}
       />
       <Tabs.Screen

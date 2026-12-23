@@ -1,3 +1,5 @@
+import type { RunningActivityDto } from '../types/api';
+
 export type AuthStackParamList = {
   Login: undefined;
   Register: undefined;
@@ -16,11 +18,27 @@ export type CommunitiesStackParamList = {
   };
 };
 
+export type RecordStackParamList = {
+  RunModeSelect: undefined;
+  RankedHub: undefined;
+  RoutePreview: {
+    routeId: number;
+    routeName: string;
+  };
+  RecordRun: undefined;
+  ShareActivity: {
+    activity: RunningActivityDto;
+  };
+};
+
 export type ActivitiesStackParamList = {
   ActivitiesList: undefined;
   ActivityDetail: {
     activityId: number;
     activityTitle: string;
+  };
+  ShareActivity: {
+    activity: RunningActivityDto;
   };
 };
 

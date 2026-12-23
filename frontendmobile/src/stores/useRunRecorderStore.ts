@@ -1,13 +1,20 @@
 import { create } from 'zustand';
+import type { RankedTier, RecommendedRouteDetailDto, RunMode } from '../types/api';
+import {
+  createElevationTrackerState,
+  processElevationSample,
+  type ElevationTrackerState,
+} from '../utils/elevationTracker';
 import { haversineMeters } from '../utils/format';
 
 export type RecorderStatus = 'idle' | 'recording' | 'paused';
 export type LocationPermissionState = 'unknown' | 'granted' | 'denied';
 
-const MAX_ALTITUDE_ACCURACY_METERS = 15.0;
-const ALTITUDE_SMOOTHING_WINDOW = 5;
-const ELEVATION_HYSTERESIS_METERS = 4.0;
-const MAX_SINGLE_STEP_ELEVATION_METERS = 25.0;
+export interface RunSessionConfig {
+  runMode: RunMode;
+  rankedTier: RankedTier | null;
+  activeRoute: RecommendedRouteDetailDto | null;
+}
 
 interface RunRecorderState {
   status: RecorderStatus;
@@ -20,16 +27,22 @@ interface RunRecorderState {
   movingSeconds: number;
   elapsedSeconds: number;
   elevationGain: number;
+  elevationTracker: ElevationTrackerState;
+  lastSampleTimestampMs: number | null;
   startedAt: string | null;
   startedAtMs: number | null;
   accumulatedMovingMs: number;
   activeSegmentStartedAtMs: number | null;
-  recentAltitudes: number[];
-  lastAcceptedAltitude: number | null;
+
+  // Classic vs Ranked configuration
+  runMode: RunMode;
+  rankedTier: RankedTier | null;
+  activeRoute: RecommendedRouteDetailDto | null;
 
   setPermissionState: (permission: LocationPermissionState) => void;
   setBackgroundTrackingActive: (active: boolean) => void;
   setPosition: (pos: [number, number], accuracy: number | null) => void;
+  configureSession: (config: RunSessionConfig) => void;
   beginRecording: () => void;
   pause: () => void;
   resume: () => void;
@@ -39,6 +52,8 @@ interface RunRecorderState {
     accuracy: number | null,
     altitude: number | null,
     altitudeAccuracy?: number | null,
+    speedMps?: number | null,
+    timestampMs?: number | null,
   ) => void;
   reset: () => void;
 }
@@ -54,18 +69,33 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
   movingSeconds: 0,
   elapsedSeconds: 0,
   elevationGain: 0,
+  elevationTracker: createElevationTrackerState(),
+  lastSampleTimestampMs: null,
   startedAt: null,
   startedAtMs: null,
   accumulatedMovingMs: 0,
   activeSegmentStartedAtMs: null,
-  recentAltitudes: [],
-  lastAcceptedAltitude: null,
+
+  runMode: 'classic',
+  rankedTier: null,
+  activeRoute: null,
 
   setPermissionState: (permissionState) => set({ permissionState }),
 
   setBackgroundTrackingActive: (backgroundTrackingActive) => set({ backgroundTrackingActive }),
 
   setPosition: (currentPos, gpsAccuracy) => set({ currentPos, gpsAccuracy }),
+
+  configureSession: ({ runMode, rankedTier, activeRoute }) => {
+    const state = get();
+    // Do not overwrite active session mode mid-run
+    if (state.status !== 'idle') return;
+    set({
+      runMode,
+      rankedTier: runMode === 'ranked' ? rankedTier : null,
+      activeRoute: runMode === 'ranked' ? activeRoute : null,
+    });
+  },
 
   beginRecording: () => {
     const now = Date.now();
@@ -76,12 +106,12 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
       movingSeconds: 0,
       elapsedSeconds: 0,
       elevationGain: 0,
+      elevationTracker: createElevationTrackerState(),
+      lastSampleTimestampMs: null,
       startedAt: new Date(now).toISOString(),
       startedAtMs: now,
       accumulatedMovingMs: 0,
       activeSegmentStartedAtMs: now,
-      recentAltitudes: [],
-      lastAcceptedAltitude: null,
     });
   },
 
@@ -137,7 +167,14 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
     }
   },
 
-  appendGpsSample: (coord, accuracy, altitude, altitudeAccuracy = null) => {
+  appendGpsSample: (
+    coord,
+    accuracy,
+    altitude,
+    altitudeAccuracy = null,
+    speedMps = null,
+    timestampMs = null,
+  ) => {
     set({ currentPos: coord, gpsAccuracy: accuracy });
 
     // Always sync wall-clock duration first so pace never uses frozen background time
@@ -148,17 +185,20 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
     // Ignore very noisy horizontal GPS readings (> 35m accuracy)
     if (accuracy !== null && accuracy > 35) return;
 
-    const altitudeIsReliable =
-      altitude !== null &&
-      altitudeAccuracy !== null &&
-      altitudeAccuracy > 0 &&
-      altitudeAccuracy <= MAX_ALTITUDE_ACCURACY_METERS;
+    const sampleNowMs = timestampMs ?? Date.now();
 
     if (state.routePoints.length === 0) {
+      const nextElevation = processElevationSample(state.elevationTracker, {
+        altitude,
+        altitudeAccuracy,
+        speedMps,
+        isPaused: false,
+      });
       set({
         routePoints: [coord],
-        recentAltitudes: altitudeIsReliable ? [altitude] : [],
-        lastAcceptedAltitude: altitudeIsReliable ? altitude : null,
+        elevationTracker: nextElevation,
+        elevationGain: nextElevation.gainMeters,
+        lastSampleTimestampMs: sampleNowMs,
       });
       return;
     }
@@ -167,38 +207,26 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
     const step = haversineMeters(last[0], last[1], coord[0], coord[1]);
     if (step < 2.0) return;
 
-    // 5-sample moving average + 4m hysteresis on reliable altitude samples only
-    let nextElevationGain = state.elevationGain;
-    let nextAnchorAltitude = state.lastAcceptedAltitude;
-    let nextRecentAltitudes = state.recentAltitudes;
+    const dtSeconds =
+      state.lastSampleTimestampMs !== null
+        ? Math.max(0.5, (sampleNowMs - state.lastSampleTimestampMs) / 1000)
+        : undefined;
 
-    if (altitudeIsReliable) {
-      nextRecentAltitudes = [...state.recentAltitudes, altitude].slice(-ALTITUDE_SMOOTHING_WINDOW);
-      const smoothedAltitude =
-        nextRecentAltitudes.reduce((sum, val) => sum + val, 0) / nextRecentAltitudes.length;
-
-      if (state.lastAcceptedAltitude === null) {
-        nextAnchorAltitude = smoothedAltitude;
-      } else {
-        const delta = smoothedAltitude - state.lastAcceptedAltitude;
-        if (delta >= ELEVATION_HYSTERESIS_METERS && delta < MAX_SINGLE_STEP_ELEVATION_METERS) {
-          nextElevationGain += delta;
-          nextAnchorAltitude = smoothedAltitude;
-        } else if (
-          delta <= -ELEVATION_HYSTERESIS_METERS &&
-          delta > -MAX_SINGLE_STEP_ELEVATION_METERS
-        ) {
-          nextAnchorAltitude = smoothedAltitude;
-        }
-      }
-    }
+    const nextElevation = processElevationSample(state.elevationTracker, {
+      altitude,
+      altitudeAccuracy,
+      speedMps,
+      stepMeters: step,
+      dtSeconds,
+      isPaused: false,
+    });
 
     set({
       routePoints: [...state.routePoints, coord],
       distanceMeters: state.distanceMeters + step,
-      elevationGain: nextElevationGain,
-      recentAltitudes: nextRecentAltitudes,
-      lastAcceptedAltitude: nextAnchorAltitude,
+      elevationTracker: nextElevation,
+      elevationGain: nextElevation.gainMeters,
+      lastSampleTimestampMs: sampleNowMs,
     });
   },
 
@@ -211,11 +239,11 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
       movingSeconds: 0,
       elapsedSeconds: 0,
       elevationGain: 0,
+      elevationTracker: createElevationTrackerState(),
+      lastSampleTimestampMs: null,
       startedAt: null,
       startedAtMs: null,
       accumulatedMovingMs: 0,
       activeSegmentStartedAtMs: null,
-      recentAltitudes: [],
-      lastAcceptedAltitude: null,
     }),
 }));

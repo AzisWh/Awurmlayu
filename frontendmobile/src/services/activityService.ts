@@ -1,5 +1,11 @@
 import { apiRequest } from '../api/client';
-import type { ApiResponse, PaginatedResponse, RunningActivityDto } from '../types/api';
+import type {
+  ApiResponse,
+  PaginatedResponse,
+  RankedTier,
+  RunMode,
+  RunningActivityDto,
+} from '../types/api';
 
 export type ActivitySourceFilter = '' | 'gps' | 'gpx' | 'manual';
 
@@ -15,6 +21,9 @@ export interface CreateActivityInput {
   timezone: string;
   route_points?: [number, number][];
   community_id?: number | null;
+  run_mode?: RunMode;
+  ranked_tier?: RankedTier | null;
+  recommended_route_id?: number | null;
 }
 
 export interface ImportGpxInput {
@@ -22,6 +31,9 @@ export interface ImportGpxInput {
   name: string;
   timezone: string;
   communityId?: number | null;
+  runMode?: RunMode;
+  rankedTier?: RankedTier | null;
+  recommendedRouteId?: number | null;
 }
 
 export const activityService = {
@@ -60,6 +72,15 @@ export const activityService = {
     fd.append('timezone', input.timezone);
     if (input.communityId) {
       fd.append('community_id', String(input.communityId));
+    }
+    if (input.runMode) {
+      fd.append('run_mode', input.runMode);
+    }
+    if (input.rankedTier) {
+      fd.append('ranked_tier', input.rankedTier);
+    }
+    if (input.recommendedRouteId) {
+      fd.append('recommended_route_id', String(input.recommendedRouteId));
     }
 
     const res = await apiRequest<ApiResponse<RunningActivityDto>>('/api/v1/activities/import-gpx', {

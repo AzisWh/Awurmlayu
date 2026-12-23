@@ -30,6 +30,7 @@ export function useCreateActivityMutation() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.allActivities() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.allLeaderboards() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.allRanked() }),
       ]);
     },
   });
@@ -43,6 +44,7 @@ export function useImportGpxMutation() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.allActivities() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.allLeaderboards() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.allRanked() }),
       ]);
     },
   });
@@ -61,6 +63,7 @@ export function useLinkActivityMutation(activityId: number) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.allActivities() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.allLeaderboards() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.allRanked() }),
       ]);
     },
   });
@@ -75,6 +78,7 @@ export function useDeleteActivityMutation() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.allActivities() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.allLeaderboards() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.allRanked() }),
       ]);
     },
   });
