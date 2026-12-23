@@ -12,7 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
-import * as MediaLibrary from 'expo-media-library';
+import { Asset, requestPermissionsAsync as requestMediaLibraryPermissionsAsync } from 'expo-media-library';
 import * as Haptics from 'expo-haptics';
 import { captureRef } from 'react-native-view-shot';
 import { Ionicons } from '@expo/vector-icons';
@@ -119,13 +119,12 @@ export function ShareActivityScreen({ route }: ShareActivityScreenProps) {
     if (!captureContainerRef.current) {
       throw new Error('Preview is not ready yet.');
     }
-    return captureRef(captureContainerRef as Parameters<typeof captureRef>[0], {
+    const rawUri = await captureRef(captureContainerRef as Parameters<typeof captureRef>[0], {
       format: 'png',
       quality: 1,
       result: 'tmpfile',
-      width: 1080,
-      height: aspect === 'story' ? 1920 : 1080,
     });
+    return rawUri.startsWith('file://') ? rawUri : `file://${rawUri}`;
   };
 
   const handleShare = async () => {
@@ -151,15 +150,16 @@ export function ShareActivityScreen({ route }: ShareActivityScreenProps) {
   };
 
   const handleSaveToPhotos = async () => {
+    let capturedUri: string | null = null;
     try {
       setExporting('save');
-      const perm = await MediaLibrary.requestPermissionsAsync(true);
+      const perm = await requestMediaLibraryPermissionsAsync(true);
       if (!perm.granted) {
         Alert.alert('Photos permission required', 'Allow adding to Photos to save your run card.');
         return;
       }
-      const uri = await captureCardPng();
-      await MediaLibrary.saveToLibraryAsync(uri);
+      capturedUri = await captureCardPng();
+      await Asset.create(capturedUri);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert(
         'Saved to Photos',
@@ -168,7 +168,24 @@ export function ShareActivityScreen({ route }: ShareActivityScreenProps) {
           : 'Your Playon activity card was saved to your photo library.',
       );
     } catch (err) {
-      Alert.alert('Save failed', err instanceof Error ? err.message : 'Could not save to Photos.');
+      const msg = err instanceof Error ? err.message : 'Could not save directly to Photos.';
+      if (capturedUri) {
+        const fallbackUri = capturedUri;
+        Alert.alert('Could not save directly', `${msg}\n\nYou can still tap "Save Image" in the iOS Share Sheet.`, [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Open Share Sheet',
+            onPress: () => {
+              void Sharing.shareAsync(fallbackUri, {
+                mimeType: 'image/png',
+                UTI: 'public.png',
+              });
+            },
+          },
+        ]);
+      } else {
+        Alert.alert('Save failed', msg);
+      }
     } finally {
       setExporting(null);
     }
