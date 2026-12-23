@@ -87,8 +87,8 @@ async function submit(): Promise<void> {
           >
             <p class="font-semibold">Local seeded accounts</p>
             <ul class="mt-2 space-y-1 text-xs sm:text-sm" style="color: var(--ink-muted);">
-              <li>Owner: <code>owner@awurawurun.test</code> / <code>OwnerPassword123!</code></li>
-              <li>Admin: <code>admin@awurawurun.test</code> / <code>AdminPassword123!</code></li>
+              <li>Owner: <code>owner@playon.test</code> / <code>OwnerPassword123!</code></li>
+              <li>Admin: <code>admin@playon.test</code> / <code>AdminPassword123!</code></li>
             </ul>
             <p class="mt-2.5 text-xs" style="color: var(--ink-muted);">
               Member accounts sign in through the Awurawurun mobile app.

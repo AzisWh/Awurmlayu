@@ -106,7 +106,9 @@ export interface RequestOptions {
 }
 
 function buildUrl(path: string, query?: RequestOptions['query']): string {
-  const url = new URL(`${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`);
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const base = API_BASE_URL || window.location.origin;
+  const url = new URL(normalizedPath, base);
   if (query) {
     for (const [key, val] of Object.entries(query)) {
       if (val !== undefined && val !== null && val !== '') {
@@ -143,7 +145,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   } catch {
     throw new ApiError(
       0,
-      `Could not reach the API server at ${API_BASE_URL}. Confirm the .NET 10 backend is running.`,
+      `Could not reach the API server at ${API_BASE_URL || window.location.origin}. Confirm the .NET 10 backend is running.`,
     );
   }
 
