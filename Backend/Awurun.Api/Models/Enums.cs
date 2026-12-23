@@ -50,6 +50,20 @@ public enum ActivitySource
     Manual
 }
 
+public enum RunMode
+{
+    Classic,
+    Ranked
+}
+
+public enum RankedTier
+{
+    Beginner,
+    Medium,
+    Hard,
+    PaceWilli
+}
+
 public static class EnumExtensions
 {
     public static string ToApiValue(this UserRole role) => role switch
@@ -242,6 +256,61 @@ public static class EnumExtensions
                 return true;
             default:
                 source = ActivitySource.Gps;
+                return false;
+        }
+    }
+
+    public static string ToApiValue(this RunMode mode) => mode switch
+    {
+        RunMode.Classic => "classic",
+        RunMode.Ranked => "ranked",
+        _ => "classic"
+    };
+
+    public static bool TryParseRunMode(string? value, out RunMode mode)
+    {
+        switch (value?.Trim().ToLowerInvariant())
+        {
+            case "classic":
+                mode = RunMode.Classic;
+                return true;
+            case "ranked":
+                mode = RunMode.Ranked;
+                return true;
+            default:
+                mode = RunMode.Classic;
+                return false;
+        }
+    }
+
+    public static string ToApiValue(this RankedTier tier) => tier switch
+    {
+        RankedTier.Beginner => "beginner",
+        RankedTier.Medium => "medium",
+        RankedTier.Hard => "hard",
+        RankedTier.PaceWilli => "pace_willi",
+        _ => "beginner"
+    };
+
+    public static bool TryParseRankedTier(string? value, out RankedTier tier)
+    {
+        switch (value?.Trim().ToLowerInvariant())
+        {
+            case "beginner":
+                tier = RankedTier.Beginner;
+                return true;
+            case "medium":
+                tier = RankedTier.Medium;
+                return true;
+            case "hard":
+                tier = RankedTier.Hard;
+                return true;
+            case "pace_willi":
+            case "pacewilli":
+                tier = RankedTier.PaceWilli;
+                return true;
+            default:
+                tier = RankedTier.Beginner;
                 return false;
         }
     }

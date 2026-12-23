@@ -24,6 +24,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
     public DbSet<EventAttendance> EventAttendances => Set<EventAttendance>();
     public DbSet<RunningActivity> RunningActivities => Set<RunningActivity>();
+    public DbSet<RecommendedRoute> RecommendedRoutes => Set<RecommendedRoute>();
+    public DbSet<UserRankedProfile> UserRankedProfiles => Set<UserRankedProfile>();
+    public DbSet<UserBadge> UserBadges => Set<UserBadge>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -249,11 +252,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .IsRequired();
             entity.Property(a => a.Timezone).HasMaxLength(64).IsRequired();
             entity.Property(a => a.RoutePointsJson).HasColumnName("route_points");
+            entity.Property(a => a.RunMode)
+                .HasConversion(v => v.ToApiValue(), v => ParseRunMode(v))
+                .HasMaxLength(20)
+                .IsRequired();
+            entity.Property(a => a.RankedTier)
+                .HasConversion(
+                    v => v.HasValue ? v.Value.ToApiValue() : null,
+                    v => string.IsNullOrWhiteSpace(v) ? null : ParseRankedTier(v))
+                .HasMaxLength(20);
 
             entity.HasIndex(a => new { a.UserId, a.StartsAt });
             entity.HasIndex(a => new { a.CommunityId, a.StartsAt });
             entity.HasIndex(a => a.RunningScheduleId);
             entity.HasIndex(a => a.EventId);
+            entity.HasIndex(a => a.RecommendedRouteId);
+            entity.HasIndex(a => new { a.UserId, a.RunMode, a.RankedCompleted });
 
             entity.HasOne(a => a.User)
                 .WithMany()
@@ -274,8 +288,78 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithMany()
                 .HasForeignKey(a => a.EventId)
                 .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(a => a.RecommendedRoute)
+                .WithMany()
+                .HasForeignKey(a => a.RecommendedRouteId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<RecommendedRoute>(entity =>
+        {
+            entity.ToTable("recommended_routes");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Slug).HasMaxLength(120).IsRequired();
+            entity.Property(r => r.Name).HasMaxLength(200).IsRequired();
+            entity.Property(r => r.City).HasMaxLength(80).IsRequired();
+            entity.Property(r => r.Tier)
+                .HasConversion(v => v.ToApiValue(), v => ParseRankedTier(v))
+                .HasMaxLength(20)
+                .IsRequired();
+            entity.Property(r => r.Description).HasMaxLength(1000).IsRequired();
+            entity.Property(r => r.StartLocationName).HasMaxLength(200).IsRequired();
+            entity.Property(r => r.RoutePointsJson).HasColumnName("route_points").IsRequired();
+            entity.Property(r => r.ThumbnailPointsJson).HasColumnName("thumbnail_points").IsRequired();
+
+            entity.HasIndex(r => r.Slug).IsUnique();
+            entity.HasIndex(r => new { r.Tier, r.IsActive });
+        });
+
+        modelBuilder.Entity<UserRankedProfile>(entity =>
+        {
+            entity.ToTable("user_ranked_profiles");
+            entity.HasKey(p => p.Id);
+            entity.HasIndex(p => p.UserId).IsUnique();
+            entity.HasIndex(p => p.TotalXp);
+
+            entity.HasOne(p => p.User)
+                .WithMany()
+                .HasForeignKey(p => p.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserBadge>(entity =>
+        {
+            entity.ToTable("user_badges");
+            entity.HasKey(b => b.Id);
+            entity.Property(b => b.BadgeCode).HasMaxLength(120).IsRequired();
+            entity.Property(b => b.BadgeName).HasMaxLength(200).IsRequired();
+            entity.Property(b => b.Tier)
+                .HasConversion(
+                    v => v.HasValue ? v.Value.ToApiValue() : null,
+                    v => string.IsNullOrWhiteSpace(v) ? null : ParseRankedTier(v))
+                .HasMaxLength(20);
+
+            entity.HasIndex(b => new { b.UserId, b.BadgeCode }).IsUnique();
+            entity.HasIndex(b => b.ActivityId);
+
+            entity.HasOne(b => b.User)
+                .WithMany()
+                .HasForeignKey(b => b.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(b => b.Activity)
+                .WithMany()
+                .HasForeignKey(b => b.ActivityId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
+
+    private static RunMode ParseRunMode(string value) =>
+        EnumExtensions.TryParseRunMode(value, out var mode) ? mode : RunMode.Classic;
+
+    private static RankedTier ParseRankedTier(string value) =>
+        EnumExtensions.TryParseRankedTier(value, out var tier) ? tier : RankedTier.Beginner;
 
     private static EventRegistrationStatus ParseRegistrationStatus(string value) =>
         EnumExtensions.TryParseRegistrationStatus(value, out var status) ? status : EventRegistrationStatus.Registered;

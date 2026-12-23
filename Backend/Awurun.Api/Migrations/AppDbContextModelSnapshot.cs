@@ -255,6 +255,89 @@ namespace Awurun.Api.Migrations
                     b.ToTable("event_registrations", (string)null);
                 });
 
+            modelBuilder.Entity("Awurun.Api.Models.RecommendedRoute", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<double>("DistanceMeters")
+                        .HasColumnType("double");
+
+                    b.Property<int>("EstimatedElevationMeters")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("RoutePointsJson")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .HasColumnName("route_points");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<double>("StartLat")
+                        .HasColumnType("double");
+
+                    b.Property<double>("StartLng")
+                        .HasColumnType("double");
+
+                    b.Property<string>("StartLocationName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int?>("TargetPaceSecPerKm")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ThumbnailPointsJson")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .HasColumnName("thumbnail_points");
+
+                    b.Property<string>("Tier")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("XpReward")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.HasIndex("Tier", "IsActive");
+
+                    b.ToTable("recommended_routes", (string)null);
+                });
+
             modelBuilder.Entity("Awurun.Api.Models.RecurringSchedule", b =>
                 {
                     b.Property<long>("Id")
@@ -415,9 +498,27 @@ namespace Awurun.Api.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
 
+                    b.Property<bool>("RankedCompleted")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("RankedTier")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<long?>("RecommendedRouteId")
+                        .HasColumnType("bigint");
+
+                    b.Property<double?>("RouteMatchPercent")
+                        .HasColumnType("double");
+
                     b.Property<string>("RoutePointsJson")
                         .HasColumnType("longtext")
                         .HasColumnName("route_points");
+
+                    b.Property<string>("RunMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
 
                     b.Property<long?>("RunningScheduleId")
                         .HasColumnType("bigint");
@@ -446,15 +547,22 @@ namespace Awurun.Api.Migrations
                     b.Property<long>("UserId")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("XpEarned")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EventId");
+
+                    b.HasIndex("RecommendedRouteId");
 
                     b.HasIndex("RunningScheduleId");
 
                     b.HasIndex("CommunityId", "StartsAt");
 
                     b.HasIndex("UserId", "StartsAt");
+
+                    b.HasIndex("UserId", "RunMode", "RankedCompleted");
 
                     b.ToTable("running_activities", (string)null);
                 });
@@ -586,6 +694,85 @@ namespace Awurun.Api.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("Awurun.Api.Models.UserBadge", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("ActivityId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("BadgeCode")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<string>("BadgeName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("EarnedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Tier")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityId");
+
+                    b.HasIndex("UserId", "BadgeCode")
+                        .IsUnique();
+
+                    b.ToTable("user_badges", (string)null);
+                });
+
+            modelBuilder.Entity("Awurun.Api.Models.UserRankedProfile", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("CompletedCuratedRoutesCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompletedRankedRuns")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CurrentLevel")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HardRunsCompleted")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("PaceWilliUnlocked")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("TotalXp")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TotalXp");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("user_ranked_profiles", (string)null);
+                });
+
             modelBuilder.Entity("Awurun.Api.Models.CommunityMembership", b =>
                 {
                     b.HasOne("Awurun.Api.Models.Community", "Community")
@@ -709,6 +896,11 @@ namespace Awurun.Api.Migrations
                         .HasForeignKey("EventId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Awurun.Api.Models.RecommendedRoute", "RecommendedRoute")
+                        .WithMany()
+                        .HasForeignKey("RecommendedRouteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Awurun.Api.Models.RunningSchedule", "RunningSchedule")
                         .WithMany()
                         .HasForeignKey("RunningScheduleId")
@@ -723,6 +915,8 @@ namespace Awurun.Api.Migrations
                     b.Navigation("Community");
 
                     b.Navigation("Event");
+
+                    b.Navigation("RecommendedRoute");
 
                     b.Navigation("RunningSchedule");
 
@@ -752,6 +946,35 @@ namespace Awurun.Api.Migrations
                     b.Navigation("Creator");
 
                     b.Navigation("RecurringSchedule");
+                });
+
+            modelBuilder.Entity("Awurun.Api.Models.UserBadge", b =>
+                {
+                    b.HasOne("Awurun.Api.Models.RunningActivity", "Activity")
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Awurun.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Activity");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Awurun.Api.Models.UserRankedProfile", b =>
+                {
+                    b.HasOne("Awurun.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Awurun.Api.Models.Community", b =>

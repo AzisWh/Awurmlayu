@@ -421,4 +421,205 @@ public class ApiIntegrationTests : IClassFixture<TestAppFactory>
         Assert.True(entry.ActivitiesCount >= 2);
         Assert.True(entry.TotalDistanceMeters > 1800);
     }
+
+    [Fact]
+    public async Task Ranked_Mode_Curated_Routes_Progression_PaceWilli_Unlock_AntiCheat_And_Delete_Recalc_Work()
+    {
+        var anon = _factory.CreateClient();
+        var email = $"ranked-{Guid.NewGuid():N}@playon.test";
+        var regRes = await anon.PostAsJsonAsync("/api/v1/auth/register", new
+        {
+            name = "Ranked Runner",
+            email,
+            password = "Password123!",
+            role = "member",
+            device_name = "ios-ranked-test"
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.Created, regRes.StatusCode);
+
+        var (client, _) = await _factory.LoginAsAsync(email, "Password123!");
+
+        // 1. Seeded 10 Semarang curated routes across 4 tiers, Pace Willi initially locked
+        var routesRes = await client.GetFromJsonAsync<ApiResponse<List<RecommendedRouteSummaryDto>>>(
+            "/api/v1/ranked/routes", JsonOpts);
+        Assert.NotNull(routesRes?.Data);
+        Assert.Equal(10, routesRes!.Data!.Count);
+        Assert.All(routesRes.Data, r => Assert.True(r.ThumbnailPoints.Length >= 10));
+        Assert.All(routesRes.Data.Where(r => r.Tier == "pace_willi"), r => Assert.True(r.IsLocked));
+
+        var beginnerSummary = routesRes.Data.First(r => r.Tier == "beginner");
+        var beginnerDetail = (await client.GetFromJsonAsync<ApiResponse<RecommendedRouteDetailDto>>(
+            $"/api/v1/ranked/routes/{beginnerSummary.Id}", JsonOpts))!.Data!;
+        Assert.True(beginnerDetail.RoutePoints.Length >= 30);
+
+        // 2. Pace Willi attempt while locked saves as unranked (0 XP)
+        var lockedAttempt = await client.PostAsJsonAsync("/api/v1/activities", new
+        {
+            title = "Too Early Pace Willi",
+            source = "gps",
+            distance_meters = 16000,
+            moving_time_seconds = 4800,
+            elevation_gain_meters = 350,
+            starts_at = DateTime.UtcNow.AddHours(-5).ToString("O"),
+            timezone = "Asia/Jakarta",
+            run_mode = "ranked",
+            ranked_tier = "pace_willi"
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.Created, lockedAttempt.StatusCode);
+        var lockedAct = (await lockedAttempt.Content.ReadFromJsonAsync<ApiResponse<RunningActivityDto>>(JsonOpts))!.Data!;
+        Assert.False(lockedAct.RankedCompleted);
+        Assert.Equal(0, lockedAct.XpEarned);
+        Assert.NotNull(lockedAct.RankedResult);
+        Assert.False(lockedAct.RankedResult!.RankedCompleted);
+
+        // 3. Anti-cheat (< 2:45/km) and manual run both save cleanly with 0 XP
+        var cheaterAttempt = await client.PostAsJsonAsync("/api/v1/activities", new
+        {
+            title = "Motorcycle Run",
+            source = "gps",
+            distance_meters = 5000,
+            moving_time_seconds = 600, // 2:00/km
+            starts_at = DateTime.UtcNow.AddHours(-4).ToString("O"),
+            timezone = "Asia/Jakarta",
+            run_mode = "ranked",
+            ranked_tier = "beginner"
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.Created, cheaterAttempt.StatusCode);
+        var cheaterAct = (await cheaterAttempt.Content.ReadFromJsonAsync<ApiResponse<RunningActivityDto>>(JsonOpts))!.Data!;
+        Assert.False(cheaterAct.RankedCompleted);
+        Assert.Equal(0, cheaterAct.XpEarned);
+
+        var manualAttempt = await client.PostAsJsonAsync("/api/v1/activities", new
+        {
+            title = "Manual 5K",
+            source = "manual",
+            distance_meters = 5000,
+            moving_time_seconds = 1800,
+            starts_at = DateTime.UtcNow.AddHours(-3).ToString("O"),
+            timezone = "Asia/Jakarta",
+            run_mode = "ranked",
+            ranked_tier = "beginner"
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.Created, manualAttempt.StatusCode);
+        var manualAct = (await manualAttempt.Content.ReadFromJsonAsync<ApiResponse<RunningActivityDto>>(JsonOpts))!.Data!;
+        Assert.False(manualAct.RankedCompleted);
+        Assert.Equal(0, manualAct.XpEarned);
+
+        // 4. Complete a Beginner curated route using its real road-snapped points -> Lv 1 to Lv 2 + first-clear bonus
+        var curatedRes = await client.PostAsJsonAsync("/api/v1/activities", new
+        {
+            title = beginnerDetail.Name,
+            source = "gps",
+            distance_meters = beginnerDetail.DistanceMeters,
+            moving_time_seconds = (int)(beginnerDetail.DistanceKm * 390), // ~6:30/km
+            elevation_gain_meters = 15,
+            starts_at = DateTime.UtcNow.AddHours(-2).ToString("O"),
+            timezone = "Asia/Jakarta",
+            route_points = beginnerDetail.RoutePoints,
+            run_mode = "ranked",
+            ranked_tier = "beginner",
+            recommended_route_id = beginnerDetail.Id
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.Created, curatedRes.StatusCode);
+        var curatedAct = (await curatedRes.Content.ReadFromJsonAsync<ApiResponse<RunningActivityDto>>(JsonOpts))!.Data!;
+        Assert.True(curatedAct.RankedCompleted);
+        Assert.True(curatedAct.RouteMatchPercent >= 95.0);
+        Assert.NotNull(curatedAct.RankedResult);
+        Assert.Equal(100, curatedAct.RankedResult!.BaseXp);
+        Assert.Equal(50, curatedAct.RankedResult.FirstClearBonusXp);
+        Assert.True(curatedAct.RankedResult.LeveledUp);
+        Assert.Equal(2, curatedAct.RankedResult.NewLevel);
+        Assert.Contains(curatedAct.RankedResult.NewlyEarnedBadges, b => b.BadgeCode == "tier_beginner");
+        Assert.Contains(curatedAct.RankedResult.NewlyEarnedBadges, b => b.BadgeCode == $"route_{beginnerDetail.Slug}");
+
+        // 5. Complete a Hard Own Route (10.5 km) -> unlocks Pace Willi immediately!
+        var hardRes = await client.PostAsJsonAsync("/api/v1/activities", new
+        {
+            title = "Hard 10.5K Tempo",
+            source = "gps",
+            distance_meters = 10500,
+            moving_time_seconds = 3600,
+            elevation_gain_meters = 125,
+            starts_at = DateTime.UtcNow.AddHours(-1).ToString("O"),
+            timezone = "Asia/Jakarta",
+            run_mode = "ranked",
+            ranked_tier = "hard"
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.Created, hardRes.StatusCode);
+        var hardAct = (await hardRes.Content.ReadFromJsonAsync<ApiResponse<RunningActivityDto>>(JsonOpts))!.Data!;
+        Assert.True(hardAct.RankedCompleted);
+        Assert.True(hardAct.RankedResult!.PaceWilliUnlocked);
+        Assert.True(hardAct.RankedResult.PaceWilliJustUnlocked);
+
+        // Verify Pace Willi routes are now unlocked
+        var bossRoutes = (await client.GetFromJsonAsync<ApiResponse<List<RecommendedRouteSummaryDto>>>(
+            "/api/v1/ranked/routes?tier=pace_willi", JsonOpts))!.Data!;
+        Assert.Equal(2, bossRoutes.Count);
+        Assert.All(bossRoutes, r => Assert.False(r.IsLocked));
+
+        // 6. Complete a Pace Willi Own Route (16 km at 4:52/km) -> earns Pace Willi Slayer badge
+        var bossRes = await client.PostAsJsonAsync("/api/v1/activities", new
+        {
+            title = "Pace Willi Speed Boss",
+            source = "gps",
+            distance_meters = 16000,
+            moving_time_seconds = 4680, // 4:52.5/km <= 5:15/km
+            elevation_gain_meters = 100,
+            starts_at = DateTime.UtcNow.AddMinutes(-20).ToString("O"),
+            timezone = "Asia/Jakarta",
+            run_mode = "ranked",
+            ranked_tier = "pace_willi"
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.Created, bossRes.StatusCode);
+        var bossAct = (await bossRes.Content.ReadFromJsonAsync<ApiResponse<RunningActivityDto>>(JsonOpts))!.Data!;
+        Assert.True(bossAct.RankedCompleted);
+        Assert.Equal(700, bossAct.RankedResult!.BaseXp);
+        Assert.Contains(bossAct.RankedResult.NewlyEarnedBadges, b => b.BadgeCode == "boss_pace_willi");
+
+        var profileBeforeDelete = (await client.GetFromJsonAsync<ApiResponse<RankedProfileDto>>(
+            "/api/v1/ranked/profile", JsonOpts))!.Data!;
+        Assert.Equal(3, profileBeforeDelete.CompletedRankedRuns);
+        Assert.True(profileBeforeDelete.TotalXp >= 1000);
+
+        // 7. Deleting a Ranked run recalculates XP and level cleanly
+        var delRes = await client.DeleteAsync($"/api/v1/activities/{bossAct.Id}");
+        Assert.Equal(HttpStatusCode.OK, delRes.StatusCode);
+
+        var profileAfterDelete = (await client.GetFromJsonAsync<ApiResponse<RankedProfileDto>>(
+            "/api/v1/ranked/profile", JsonOpts))!.Data!;
+        Assert.Equal(2, profileAfterDelete.CompletedRankedRuns);
+        Assert.Equal(profileBeforeDelete.TotalXp - bossAct.XpEarned, profileAfterDelete.TotalXp);
+        Assert.DoesNotContain(profileAfterDelete.Badges, b => b.BadgeCode == "boss_pace_willi");
+    }
+
+    [Fact]
+    public async Task Gpx_Import_Noisy_Flat_Elevation_Is_Filtered_Near_Zero()
+    {
+        var (memberClient, _) = await _factory.LoginAsAsync("member@playon.test", "MemberPassword123!");
+
+        // Simulate 40 flat Semarang GPS points with +-7m altitude jitter around 10m
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("""<?xml version="1.0" encoding="UTF-8"?>""");
+        sb.AppendLine("""<gpx version="1.1" creator="FlatNoiseTest" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Semarang Flat Noise</name><trkseg>""");
+        var noise = new[] { 0.0, 6.5, -5.2, 4.8, -6.1, 3.2, -4.4, 7.0, -5.8, 2.5 };
+        var startTime = new DateTime(2026, 12, 23, 6, 0, 0, DateTimeKind.Utc);
+        for (var i = 0; i < 40; i++)
+        {
+            var lat = -6.9822 + i * 0.00025; // ~28m per step
+            var lon = 110.4008;
+            var ele = 10.0 + noise[i % noise.Length];
+            var ts = startTime.AddSeconds(i * 15).ToString("O");
+            sb.AppendLine($"""<trkpt lat="{lat.ToString(System.Globalization.CultureInfo.InvariantCulture)}" lon="{lon.ToString(System.Globalization.CultureInfo.InvariantCulture)}"><ele>{ele.ToString(System.Globalization.CultureInfo.InvariantCulture)}</ele><time>{ts}</time></trkpt>""");
+        }
+        sb.AppendLine("</trkseg></trk></gpx>");
+
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent("Asia/Jakarta"), "timezone");
+        form.Add(new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(sb.ToString())), "file", "semarang-flat.gpx");
+
+        var res = await memberClient.PostAsync("/api/v1/activities/import-gpx", form);
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var activity = (await res.Content.ReadFromJsonAsync<ApiResponse<RunningActivityDto>>(JsonOpts))!.Data!;
+        Assert.True((activity.ElevationGainMeters ?? 0) <= 4.0, $"Expected flat noisy gain <= 4m, got {activity.ElevationGainMeters}");
+    }
 }

@@ -1962,6 +1962,114 @@
         "token": "{{ _.token }}"
       },
       "metaSortKey": -340
+    },
+    {
+      "_id": "fld_ranked",
+      "parentId": "wrk_awurun_dotnet",
+      "_type": "request_group",
+      "name": "13. Ranked Mode & Curated Routes",
+      "metaSortKey": -870
+    },
+    {
+      "_id": "req_ranked_profile",
+      "parentId": "fld_ranked",
+      "_type": "request",
+      "name": "Get My Ranked Profile, Level, XP & Badges",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/ranked/profile",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -330
+    },
+    {
+      "_id": "req_ranked_routes",
+      "parentId": "fld_ranked",
+      "_type": "request",
+      "name": "List Curated Semarang Routes (Optional Tier Filter)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/ranked/routes",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "tier",
+          "value": "beginner",
+          "disabled": true
+        }
+      ],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -320
+    },
+    {
+      "_id": "req_ranked_route_detail",
+      "parentId": "fld_ranked",
+      "_type": "request",
+      "name": "Get Curated Route Detail + Full OSRM Track",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/ranked/routes/1",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {},
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -310
+    },
+    {
+      "_id": "req_ranked_record",
+      "parentId": "fld_ranked",
+      "_type": "request",
+      "name": "Record Ranked Run (Own Route or Curated)",
+      "description": "",
+      "url": "{{ _.base_url }}/api/v1/activities",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "parameters": [],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"title\": \"Morning Ranked 5K\",\n  \"source\": \"gps\",\n  \"distance_meters\": 5000,\n  \"moving_time_seconds\": 1800,\n  \"elevation_gain_meters\": 18,\n  \"starts_at\": \"2026-12-23T06:00:00Z\",\n  \"timezone\": \"Asia/Jakarta\",\n  \"run_mode\": \"ranked\",\n  \"ranked_tier\": \"beginner\",\n  \"recommended_route_id\": null\n}"
+      },
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": -300
     }
   ]
 }

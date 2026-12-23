@@ -47,7 +47,10 @@ public record CreateActivityRequest(
     double[][]? RoutePoints, // [[lat, lng], ...]
     long? CommunityId,
     long? RunningScheduleId,
-    long? EventId
+    long? EventId,
+    string? RunMode = null,
+    string? RankedTier = null,
+    long? RecommendedRouteId = null
 );
 
 public class ImportGpxFormRequest
@@ -59,6 +62,9 @@ public class ImportGpxFormRequest
     [FromForm(Name = "community_id")] public long? CommunityId { get; set; }
     [FromForm(Name = "running_schedule_id")] public long? RunningScheduleId { get; set; }
     [FromForm(Name = "event_id")] public long? EventId { get; set; }
+    [FromForm(Name = "run_mode")] public string? RunMode { get; set; }
+    [FromForm(Name = "ranked_tier")] public string? RankedTier { get; set; }
+    [FromForm(Name = "recommended_route_id")] public long? RecommendedRouteId { get; set; }
 }
 
 public record LinkActivityRequest(
@@ -89,7 +95,15 @@ public record RunningActivityDto(
     string Timezone,
     int RoutePointsCount,
     double[][]? RoutePoints,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string RunMode = "classic",
+    string? RankedTier = null,
+    long? RecommendedRouteId = null,
+    string? RecommendedRouteName = null,
+    bool RankedCompleted = false,
+    int XpEarned = 0,
+    double? RouteMatchPercent = null,
+    RankedEvaluationResultDto? RankedResult = null
 );
 
 public record LeaderboardEntryDto(
