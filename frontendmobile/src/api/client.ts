@@ -6,7 +6,7 @@ const REFRESH_TOKEN_KEY = 'awurun_mobile_refresh_token';
 const API_URL_KEY = 'awurun_mobile_api_url';
 
 export const DEFAULT_API_URL =
-  process.env.EXPO_PUBLIC_API_URL || 'https://mlayu-api-dev.runasp.net';
+  process.env.EXPO_PUBLIC_API_URL || 'http://mlayu-api-dev.runasp.net';
 
 let cachedAccessToken: string | null = null;
 let cachedRefreshToken: string | null = null;
