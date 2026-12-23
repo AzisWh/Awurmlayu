@@ -42,12 +42,13 @@ function CommunitiesNavigator() {
         headerTintColor: colors.ink,
         headerTitleStyle: { fontWeight: '800' },
         headerShadowVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
       }}
     >
       <CommunitiesStack.Screen
         name="CommunitiesList"
         component={CommunitiesScreen}
-        options={{ headerShown: false }}
+        options={{ headerShown: false, title: 'Clubs' }}
       />
       <CommunitiesStack.Screen
         name="CommunityDetail"
@@ -72,12 +73,13 @@ function ActivitiesNavigator() {
         headerTintColor: colors.ink,
         headerTitleStyle: { fontWeight: '800' },
         headerShadowVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
       }}
     >
       <ActivitiesStack.Screen
         name="ActivitiesList"
         component={ActivitiesScreen}
-        options={{ headerShown: false }}
+        options={{ headerShown: false, title: 'Runs' }}
       />
       <ActivitiesStack.Screen
         name="ActivityDetail"

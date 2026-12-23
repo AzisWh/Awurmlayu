@@ -1,8 +1,15 @@
 import type { ApiResponse, AuthTokenResponse } from '@/types/api';
 
+const rawEnvApiUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+
+// In local dev, default to http://localhost:5050.
+// In Vercel production builds without VITE_API_BASE_URL, use same-origin '' so vercel.json proxies /api/* to MonsterASP with zero CORS issues.
 export const API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ||
-  'http://localhost:5050';
+  rawEnvApiUrl !== undefined && rawEnvApiUrl !== ''
+    ? rawEnvApiUrl.replace(/\/$/, '')
+    : import.meta.env.PROD
+      ? ''
+      : 'http://localhost:5050';
 
 const ACCESS_TOKEN_KEY = 'awurun_access_token';
 const REFRESH_TOKEN_KEY = 'awurun_refresh_token';

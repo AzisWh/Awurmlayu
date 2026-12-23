@@ -178,9 +178,11 @@ export function RecordRunScreen() {
     recorder.permissionState === 'denied'
       ? 'GPS OFF'
       : recorder.currentPos
-        ? recorder.gpsAccuracy
-          ? `GPS ±${Math.round(recorder.gpsAccuracy)}M`
-          : 'GPS LOCK'
+        ? recorder.backgroundTrackingActive
+          ? `BG GPS ±${Math.round(recorder.gpsAccuracy ?? 0)}M`
+          : recorder.gpsAccuracy
+            ? `GPS ±${Math.round(recorder.gpsAccuracy)}M`
+            : 'GPS LOCK'
         : 'LOCATING...';
 
   return (

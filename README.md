@@ -125,8 +125,30 @@ npm run build   # Type-checks (vue-tsc) and builds production bundle
 ```bash
 cd /Users/mymac/Dev/Awurun/frontendmobile
 npx tsc --noEmit                                # TypeScript check
+npm run bump 1.0.2                              # Bump version + iOS/Android build numbers
 npx expo export --platform ios --output-dir /tmp/awurun-check  # Verify iOS bundle
 ```
+
+---
+
+## Live Demo Deployment ($0 Stack)
+
+### 1. Backend API (`.NET 10` on MonsterASP.NET)
+- Live endpoint: `https://mlayu-api-dev.runasp.net`
+- Health check: `https://mlayu-api-dev.runasp.net/health`
+
+### 2. Admin Web (`Vue 3` on Vercel)
+1. Import this repository in [Vercel](https://vercel.com) (`main` branch).
+2. Set **Root Directory** to `frontendweb`, **Build Command** to `npm run build`, and **Output Directory** to `dist`.
+3. Deploy — [frontendweb/vercel.json](frontendweb/vercel.json) automatically handles Vue Router SPA rewrites and proxies `/api/*` directly to `https://mlayu-api-dev.runasp.net` with zero CORS issues.
+
+### 3. Mobile App (`playon-app dev` Android APK via Expo EAS Free Tier)
+```bash
+cd /Users/mymac/Dev/Awurun/frontendmobile
+npx eas-cli login
+npx eas-cli build --platform android --profile preview
+```
+- Downloads a standalone `.apk` pre-configured for `https://mlayu-api-dev.runasp.net` (defined in [frontendmobile/eas.json](frontendmobile/eas.json)). Attach it to a GitHub Release for recruiters to install directly on Android.
 
 ---
 

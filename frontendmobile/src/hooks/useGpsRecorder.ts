@@ -1,17 +1,30 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import * as Location from 'expo-location';
+import * as TaskManager from 'expo-task-manager';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useRunRecorderStore } from '../stores/useRunRecorderStore';
+import { BACKGROUND_LOCATION_TASK } from '../tasks/backgroundLocationTask';
 
 const KEEP_AWAKE_TAG = 'awurun-run-recorder';
+
+async function stopBackgroundLocationTask(): Promise<void> {
+  try {
+    const started = await Location.hasStartedLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
+    if (started) {
+      await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
+    }
+  } catch {
+    // Ignore when running inside Expo Go where background task APIs are unavailable
+  }
+}
 
 export function useGpsRecorder() {
   const store = useRunRecorderStore();
   const locationSubRef = useRef<Location.LocationSubscription | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const stopHardware = useCallback(() => {
+  const stopHardware = useCallback(async () => {
     locationSubRef.current?.remove();
     locationSubRef.current = null;
     if (timerRef.current) {
@@ -19,6 +32,8 @@ export function useGpsRecorder() {
       timerRef.current = null;
     }
     void deactivateKeepAwake(KEEP_AWAKE_TAG);
+    await stopBackgroundLocationTask();
+    useRunRecorderStore.getState().setBackgroundTrackingActive(false);
   }, []);
 
   const requestInitialLocation = useCallback(async (): Promise<boolean> => {
@@ -36,7 +51,7 @@ export function useGpsRecorder() {
         .getState()
         .setPosition([pos.coords.latitude, pos.coords.longitude], pos.coords.accuracy ?? null);
     } catch {
-      // Watcher will deliver coordinates once GPS locks
+      // Watcher or background task will deliver coordinates once GPS locks
     }
     return true;
   }, []);
@@ -52,15 +67,23 @@ export function useGpsRecorder() {
 
     return () => {
       appStateSub.remove();
-      stopHardware();
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      // Only stop location listeners on unmount if no run is actively recording
+      if (useRunRecorderStore.getState().status === 'idle') {
+        locationSubRef.current?.remove();
+        locationSubRef.current = null;
+      }
     };
-  }, [requestInitialLocation, stopHardware]);
+  }, [requestInitialLocation]);
 
   const start = useCallback(async (): Promise<boolean> => {
     const granted = await requestInitialLocation();
     if (!granted) return false;
 
-    stopHardware();
+    await stopHardware();
     useRunRecorderStore.getState().beginRecording();
     void activateKeepAwakeAsync(KEEP_AWAKE_TAG);
 
@@ -68,27 +91,62 @@ export function useGpsRecorder() {
       useRunRecorderStore.getState().syncClock();
     }, 1000);
 
-    locationSubRef.current = await Location.watchPositionAsync(
-      {
-        accuracy: Location.Accuracy.BestForNavigation,
-        timeInterval: 2000,
-        distanceInterval: 3,
-      },
-      (loc) => {
-        useRunRecorderStore.getState().appendGpsSample(
-          [loc.coords.latitude, loc.coords.longitude],
-          loc.coords.accuracy ?? null,
-          typeof loc.coords.altitude === 'number' ? loc.coords.altitude : null,
-        );
-      },
-    );
+    // Prefer true iOS/Android background GPS updates (works with Spotify & locked screen in standalone builds)
+    let startedBackground = false;
+    try {
+      if (TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)) {
+        const bgPerm = await Location.requestBackgroundPermissionsAsync();
+        if (bgPerm.status === 'granted') {
+          await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
+            accuracy: Location.Accuracy.BestForNavigation,
+            timeInterval: 2000,
+            distanceInterval: 4,
+            deferredUpdatesInterval: 2000,
+            deferredUpdatesDistance: 4,
+            activityType: Location.ActivityType.Fitness,
+            pausesUpdatesAutomatically: false,
+            showsBackgroundLocationIndicator: true,
+            foregroundService: {
+              notificationTitle: 'playon-app dev is recording',
+              notificationBody: 'Tracking your GPS run route in the background.',
+              notificationColor: '#FF5A1F',
+            },
+          });
+          startedBackground = true;
+          useRunRecorderStore.getState().setBackgroundTrackingActive(true);
+        }
+      }
+    } catch {
+      // Graceful fallback for Expo Go where iOS background location updates are restricted
+      startedBackground = false;
+    }
+
+    if (!startedBackground) {
+      useRunRecorderStore.getState().setBackgroundTrackingActive(false);
+      locationSubRef.current = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.BestForNavigation,
+          timeInterval: 2000,
+          distanceInterval: 3,
+        },
+        (loc) => {
+          useRunRecorderStore.getState().appendGpsSample(
+            [loc.coords.latitude, loc.coords.longitude],
+            loc.coords.accuracy ?? null,
+            typeof loc.coords.altitude === 'number' ? loc.coords.altitude : null,
+            typeof loc.coords.altitudeAccuracy === 'number' ? loc.coords.altitudeAccuracy : null,
+          );
+        },
+      );
+    }
 
     return true;
   }, [requestInitialLocation, stopHardware]);
 
   const discard = useCallback(() => {
-    stopHardware();
-    useRunRecorderStore.getState().reset();
+    void stopHardware().finally(() => {
+      useRunRecorderStore.getState().reset();
+    });
   }, [stopHardware]);
 
   return {
