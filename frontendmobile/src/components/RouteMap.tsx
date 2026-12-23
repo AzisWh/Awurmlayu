@@ -13,6 +13,7 @@ const TypedWebView = WebView as unknown as React.ComponentType<
 
 interface RouteMapProps {
   points: [number, number][];
+  guidePoints?: [number, number][] | null;
   currentPosition?: [number, number] | null;
   pinLabel?: string;
   liveFollow?: boolean;
@@ -23,6 +24,7 @@ interface RouteMapProps {
 
 export function RouteMap({
   points,
+  guidePoints = null,
   currentPosition = null,
   pinLabel,
   liveFollow = false,
@@ -38,10 +40,12 @@ export function RouteMap({
   const initialCenter: [number, number] = useMemo(() => {
     if (currentPosition) return currentPosition;
     if (points.length > 0) return points[0];
-    return [-6.2088, 106.8456];
+    if (guidePoints && guidePoints.length > 0) return guidePoints[0];
+    return [-6.9904, 110.4229];
   }, []);
 
   const accentColor = colors.accent;
+  const guideColor = mode === 'dark' ? '#38BDF8' : '#0284C7';
   const startDotColor = colors.volt;
   // OpenFreeMap: 100% free vector maps, zero API key required
   const styleUrl =
@@ -98,6 +102,25 @@ export function RouteMap({
 
       map.on('load', function() {
         mapLoaded = true;
+        map.addSource('guide-route', {
+          type: 'geojson',
+          data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } }
+        });
+        map.addLayer({
+          id: 'guide-route-glow',
+          type: 'line',
+          source: 'guide-route',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '${guideColor}', 'line-width': 9, 'line-opacity': 0.22 }
+        });
+        map.addLayer({
+          id: 'guide-route-line',
+          type: 'line',
+          source: 'guide-route',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '${guideColor}', 'line-width': 4, 'line-opacity': 0.9, 'line-dasharray': [2.2, 1.4] }
+        });
+
         map.addSource('route', {
           type: 'geojson',
           data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } }
@@ -126,13 +149,23 @@ export function RouteMap({
 
       function applyRoute(payload) {
         var pts = payload.points || [];
+        var guidePts = payload.guidePoints || [];
         var cur = payload.currentPosition || null;
         var liveFollow = !!payload.liveFollow;
         var pinLabel = payload.pinLabel || null;
         var bottomPad = payload.bottomPadding || 0;
 
         var coords = pts.map(function(p) { return [p[1], p[0]]; });
+        var guideCoords = guidePts.map(function(p) { return [p[1], p[0]]; });
         var curLngLat = cur ? [cur[1], cur[0]] : null;
+
+        var guideSrc = map.getSource('guide-route');
+        if (guideSrc) {
+          guideSrc.setData({
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: guideCoords }
+          });
+        }
 
         var src = map.getSource('route');
         if (src) {
@@ -142,24 +175,26 @@ export function RouteMap({
           });
         }
 
-        if (coords.length > 0) {
+        var markerCoords = coords.length > 0 ? coords : guideCoords;
+
+        if (markerCoords.length > 0) {
           if (!startMarker) {
             startMarker = new maplibregl.Marker({ element: makeDot('dot-start') })
-              .setLngLat(coords[0])
+              .setLngLat(markerCoords[0])
               .addTo(map);
             if (pinLabel) {
               startMarker.setPopup(new maplibregl.Popup({ offset: 14 }).setText(pinLabel));
             }
           } else {
-            startMarker.setLngLat(coords[0]);
+            startMarker.setLngLat(markerCoords[0]);
           }
         } else if (startMarker) {
           startMarker.remove();
           startMarker = null;
         }
 
-        if (!liveFollow && coords.length > 1) {
-          var last = coords[coords.length - 1];
+        if (!liveFollow && markerCoords.length > 1) {
+          var last = markerCoords[markerCoords.length - 1];
           if (!endMarker) {
             endMarker = new maplibregl.Marker({ element: makeDot('dot-end') })
               .setLngLat(last)
@@ -182,23 +217,38 @@ export function RouteMap({
           }
         }
 
-        if (liveFollow && curLngLat) {
+        if (liveFollow && curLngLat && coords.length > 0) {
           map.easeTo({
             center: curLngLat,
             zoom: Math.max(map.getZoom(), 16),
             padding: { top: 80, bottom: bottomPad, left: 0, right: 0 },
             duration: 450
           });
-        } else if (!liveFollow && coords.length > 1 && !hasFitted) {
-          var bounds = coords.reduce(function(b, c) { return b.extend(c); }, new maplibregl.LngLatBounds(coords[0], coords[0]));
+        } else if (guideCoords.length > 1 && coords.length === 0 && !hasFitted) {
+          var guideBounds = guideCoords.reduce(function(b, c) { return b.extend(c); }, new maplibregl.LngLatBounds(guideCoords[0], guideCoords[0]));
+          map.fitBounds(guideBounds, {
+            padding: { top: 70, bottom: Math.max(60, bottomPad), left: 36, right: 36 },
+            maxZoom: 16,
+            duration: 0
+          });
+          hasFitted = true;
+        } else if (liveFollow && curLngLat) {
+          map.easeTo({
+            center: curLngLat,
+            zoom: Math.max(map.getZoom(), 16),
+            padding: { top: 80, bottom: bottomPad, left: 0, right: 0 },
+            duration: 450
+          });
+        } else if (!liveFollow && markerCoords.length > 1 && !hasFitted) {
+          var bounds = markerCoords.reduce(function(b, c) { return b.extend(c); }, new maplibregl.LngLatBounds(markerCoords[0], markerCoords[0]));
           map.fitBounds(bounds, {
             padding: { top: 44, bottom: Math.max(44, bottomPad), left: 40, right: 40 },
             maxZoom: 17,
             duration: 0
           });
           hasFitted = true;
-        } else if (!liveFollow && coords.length === 1 && !hasFitted) {
-          map.jumpTo({ center: coords[0], zoom: 16 });
+        } else if (!liveFollow && markerCoords.length === 1 && !hasFitted) {
+          map.jumpTo({ center: markerCoords[0], zoom: 16 });
           hasFitted = true;
         }
       }
@@ -213,12 +263,13 @@ export function RouteMap({
     </script>
   </body>
 </html>`;
-  }, [styleUrl, accentColor, startDotColor, colors.bg]);
+  }, [styleUrl, accentColor, guideColor, startDotColor, colors.bg]);
 
   const pushStateToMap = () => {
     if (!readyRef.current || !webViewRef.current) return;
     const payload = JSON.stringify({
       points,
+      guidePoints: guidePoints ?? [],
       currentPosition,
       liveFollow,
       pinLabel: pinLabel || null,
@@ -233,7 +284,7 @@ export function RouteMap({
 
   useEffect(() => {
     pushStateToMap();
-  }, [points, currentPosition, liveFollow, pinLabel, bottomPadding]);
+  }, [points, guidePoints, currentPosition, liveFollow, pinLabel, bottomPadding]);
 
   return (
     <View

@@ -15,6 +15,7 @@ import { GlassSurface } from '../../components/GlassSurface';
 import { Badge, Button, Card, StateBox } from '../../components/UiPrimitives';
 import { RouteMap } from '../../components/RouteMap';
 import { formatDateTime, formatDurationLabel, formatPace } from '../../utils/format';
+import { formatTierLabel, getTierMeta } from '../../utils/ranked';
 import type { ActivitiesStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<ActivitiesStackParamList, 'ActivityDetail'>;
@@ -155,15 +156,37 @@ export function ActivityDetailScreen({ route, navigation }: Props) {
       <View style={styles.bodyPad}>
         <Card style={{ gap: 12 }}>
           <View style={styles.rowBetween}>
-            <Badge
-              label={activity.source.toUpperCase()}
-              tone={activity.source === 'gps' ? 'volt' : 'accent'}
-            />
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              <Badge
+                label={activity.source.toUpperCase()}
+                tone={activity.source === 'gps' ? 'volt' : 'accent'}
+              />
+              {activity.run_mode === 'ranked' ? (
+                <Badge
+                  label={
+                    activity.ranked_completed
+                      ? `RANKED · ${formatTierLabel(activity.ranked_tier).toUpperCase()} +${activity.xp_earned ?? 0} XP`
+                      : `RANKED (${formatTierLabel(activity.ranked_tier).toUpperCase()}) · UNRANKED`
+                  }
+                  tone={
+                    activity.ranked_completed
+                      ? getTierMeta(activity.ranked_tier).badgeTone
+                      : 'neutral'
+                  }
+                />
+              ) : null}
+            </View>
             <Text style={[styles.dateText, { color: colors.inkMuted }]}>
               {formatDateTime(activity.starts_at, activity.timezone)}
             </Text>
           </View>
           <Text style={[styles.title, { color: colors.ink }]}>{activity.title}</Text>
+          {activity.recommended_route_name ? (
+            <Text style={[styles.notes, { color: colors.accentSoftInk, fontWeight: '700' }]}>
+              Curated route: {activity.recommended_route_name}
+              {activity.route_match_percent ? ` (${activity.route_match_percent}% match)` : ''}
+            </Text>
+          ) : null}
           {activity.notes ? (
             <Text style={[styles.notes, { color: colors.inkMuted }]}>{activity.notes}</Text>
           ) : null}
@@ -255,6 +278,14 @@ export function ActivityDetailScreen({ route, navigation }: Props) {
             </View>
           </Card>
         ) : null}
+
+        <Button
+          label="Share Run Card"
+          variant="primary"
+          icon="share-outline"
+          haptic="medium"
+          onPress={() => navigation.navigate('ShareActivity', { activity })}
+        />
 
         <Button
           label="Delete activity"

@@ -145,6 +145,83 @@ export interface MyEventRegistrationDto {
   capacity: number | null;
 }
 
+export type RunMode = 'classic' | 'ranked';
+export type RankedTier = 'beginner' | 'medium' | 'hard' | 'pace_willi';
+
+export interface UserBadgeDto {
+  badge_code: string;
+  badge_name: string;
+  tier: RankedTier | null;
+  earned_at: string;
+  activity_id: number | null;
+}
+
+export interface RankedProfileDto {
+  user_id: number;
+  total_xp: number;
+  current_level: number;
+  athlete_title: string;
+  current_level_min_xp: number;
+  next_level_xp: number;
+  xp_into_level: number;
+  xp_needed_for_next_level: number;
+  level_progress_percent: number;
+  completed_ranked_runs: number;
+  completed_curated_routes_count: number;
+  total_curated_routes_count: number;
+  hard_runs_completed: number;
+  pace_willi_unlocked: boolean;
+  pace_willi_unlock_requirement: string;
+  badges: UserBadgeDto[];
+}
+
+export interface RecommendedRouteSummaryDto {
+  id: number;
+  slug: string;
+  name: string;
+  city: string;
+  tier: RankedTier;
+  description: string;
+  start_location_name: string;
+  start_lat: number;
+  start_lng: number;
+  distance_meters: number;
+  distance_km: number;
+  estimated_elevation_meters: number;
+  target_pace_sec_per_km: number | null;
+  xp_reward: number;
+  thumbnail_points: [number, number][];
+  is_completed: boolean;
+  is_locked: boolean;
+}
+
+export interface RecommendedRouteDetailDto extends RecommendedRouteSummaryDto {
+  route_points: [number, number][];
+}
+
+export interface RankedEvaluationResultDto {
+  run_mode: RunMode;
+  ranked_tier: RankedTier | null;
+  recommended_route_id: number | null;
+  recommended_route_name: string | null;
+  ranked_completed: boolean;
+  reason: string;
+  xp_earned: number;
+  base_xp: number;
+  distance_bonus_xp: number;
+  elevation_bonus_xp: number;
+  first_clear_bonus_xp: number;
+  route_match_percent: number | null;
+  previous_level: number;
+  new_level: number;
+  leveled_up: boolean;
+  athlete_title: string;
+  total_xp: number;
+  pace_willi_unlocked: boolean;
+  pace_willi_just_unlocked: boolean;
+  newly_earned_badges: UserBadgeDto[];
+}
+
 export interface RunningActivityDto {
   id: number;
   user_id: number;
@@ -168,6 +245,14 @@ export interface RunningActivityDto {
   route_points_count: number;
   route_points: [number, number][] | null;
   created_at: string;
+  run_mode?: RunMode;
+  ranked_tier?: RankedTier | null;
+  recommended_route_id?: number | null;
+  recommended_route_name?: string | null;
+  ranked_completed?: boolean;
+  xp_earned?: number;
+  route_match_percent?: number | null;
+  ranked_result?: RankedEvaluationResultDto | null;
 }
 
 export interface LeaderboardEntryDto {

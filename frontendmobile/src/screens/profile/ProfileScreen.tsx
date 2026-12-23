@@ -3,10 +3,12 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useThemeStore } from '../../stores/useThemeStore';
+import { useRankedProfile } from '../../hooks/useRanked';
 import { AppBackdrop } from '../../components/AppBackdrop';
 import { GlassSurface } from '../../components/GlassSurface';
 import { Badge, Button, Card, ServerUrlModal } from '../../components/UiPrimitives';
 import { formatRoleLabel } from '../../utils/format';
+import { getTierMeta } from '../../utils/ranked';
 
 export function ProfileScreen() {
   const colors = useThemeStore((s) => s.colors);
@@ -19,6 +21,8 @@ export function ProfileScreen() {
   const logout = useAuthStore((s) => s.logout);
   const [serverModalOpen, setServerModalOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const rankedQuery = useRankedProfile();
+  const ranked = rankedQuery.data;
 
   const handleSignOut = () => {
     Alert.alert('Sign out?', 'You will need to sign in again to sync runs and events.', [
@@ -63,6 +67,58 @@ export function ProfileScreen() {
               />
             </View>
           </GlassSurface>
+
+          {ranked ? (
+            <Card style={{ gap: 12 }}>
+              <View style={styles.rankHeader}>
+                <View>
+                  <Text style={[styles.sectionTitle, { color: colors.inkMuted }]}>
+                    RANKED PROGRESS
+                  </Text>
+                  <Text style={[styles.rankLevel, { color: colors.ink }]}>
+                    LVL {ranked.current_level} · {ranked.athlete_title}
+                  </Text>
+                </View>
+                <Badge label={`${ranked.total_xp} XP`} tone="accent" />
+              </View>
+
+              <View style={[styles.xpTrack, { backgroundColor: colors.surfaceMuted }]}>
+                <View
+                  style={[
+                    styles.xpFill,
+                    {
+                      width: `${Math.min(100, Math.max(4, ranked.level_progress_percent))}%`,
+                      backgroundColor: colors.accent,
+                    },
+                  ]}
+                />
+              </View>
+
+              <Text style={[styles.helper, { color: colors.inkMuted }]}>
+                {ranked.completed_ranked_runs} Ranked runs · {ranked.completed_curated_routes_count}/
+                {ranked.total_curated_routes_count} Semarang routes cleared · Pace Willi:{' '}
+                <Text style={{ color: colors.ink, fontWeight: '700' }}>
+                  {ranked.pace_willi_unlocked ? 'Unlocked' : 'Locked'}
+                </Text>
+              </Text>
+
+              {ranked.badges.length > 0 ? (
+                <View style={styles.badgesWrap}>
+                  {ranked.badges.slice(0, 8).map((b) => (
+                    <Badge
+                      key={b.badge_code}
+                      label={b.badge_name}
+                      tone={b.tier ? getTierMeta(b.tier).badgeTone : 'volt'}
+                    />
+                  ))}
+                </View>
+              ) : (
+                <Text style={[styles.helper, { color: colors.inkMuted }]}>
+                  Complete your first Ranked run to unlock tier and Semarang route badges.
+                </Text>
+              )}
+            </Card>
+          ) : null}
 
           <Card style={{ gap: 12 }}>
             <Text style={[styles.sectionTitle, { color: colors.inkMuted }]}>
@@ -169,5 +225,30 @@ const styles = StyleSheet.create({
   helper: {
     fontSize: 13,
     lineHeight: 19,
+  },
+  rankHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  rankLevel: {
+    fontSize: 19,
+    fontWeight: '900',
+    marginTop: 2,
+  },
+  xpTrack: {
+    height: 7,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  xpFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  badgesWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
   },
 });

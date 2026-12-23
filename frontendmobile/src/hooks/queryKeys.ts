@@ -1,5 +1,6 @@
 import type { ActivitySourceFilter } from '../services/activityService';
 import type { LeaderboardPeriod } from '../services/communityService';
+import type { RankedTier } from '../types/api';
 
 export const queryKeys = {
   communities: () => ['communities'] as const,
@@ -21,4 +22,8 @@ export const queryKeys = {
   allActivities: () => ['activities'] as const,
   activityDetail: (activityId: number) =>
     ['activities', activityId] as const,
+  rankedProfile: () => ['ranked', 'profile'] as const,
+  rankedRoutes: (tier?: RankedTier) => ['ranked', 'routes', { tier: tier ?? 'all' }] as const,
+  rankedRouteDetail: (routeId: number) => ['ranked', 'routes', routeId] as const,
+  allRanked: () => ['ranked'] as const,
 };

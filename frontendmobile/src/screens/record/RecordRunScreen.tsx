@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +20,7 @@ import { useThemeStore } from '../../stores/useThemeStore';
 import { GlassSurface } from '../../components/GlassSurface';
 import { Badge, Button, TextField } from '../../components/UiPrimitives';
 import { RouteMap } from '../../components/RouteMap';
+import type { RunningActivityDto } from '../../types/api';
 import {
   defaultRunTitle,
   deviceTimezone,
@@ -26,8 +28,16 @@ import {
   formatPace,
   formatStopwatch,
 } from '../../utils/format';
+import {
+  formatTierLabel,
+  getTierMeta,
+  minDistanceToRouteMeters,
+} from '../../utils/ranked';
+import type { RecordStackParamList } from '../../navigation/types';
 
-export function RecordRunScreen() {
+type Props = NativeStackScreenProps<RecordStackParamList, 'RecordRun'>;
+
+export function RecordRunScreen({ navigation }: Props) {
   const colors = useThemeStore((s) => s.colors);
   const mode = useThemeStore((s) => s.mode);
   const insets = useSafeAreaInsets();
@@ -43,6 +53,7 @@ export function RecordRunScreen() {
   const [selectedCommunityId, setSelectedCommunityId] = useState<number | null>(
     memberships[0]?.community_id ?? null,
   );
+  const [savedActivity, setSavedActivity] = useState<RunningActivityDto | null>(null);
 
   const [manualOpen, setManualOpen] = useState(false);
   const [manualTitle, setManualTitle] = useState('');
@@ -60,6 +71,36 @@ export function RecordRunScreen() {
     }
   }, [memberships, selectedCommunityId]);
 
+  const isRanked = recorder.runMode === 'ranked';
+  const tierMeta = getTierMeta(recorder.rankedTier);
+  const guidePoints = recorder.activeRoute?.route_points ?? null;
+
+  const targetDistanceMeters = useMemo(() => {
+    if (!isRanked) return null;
+    if (recorder.activeRoute) {
+      return recorder.activeRoute.distance_meters;
+    }
+    return tierMeta.ownRouteTargetKm * 1000;
+  }, [isRanked, recorder.activeRoute, tierMeta.ownRouteTargetKm]);
+
+  const progressRatio = useMemo(() => {
+    if (!targetDistanceMeters || targetDistanceMeters <= 0) return 0;
+    return Math.min(1, recorder.distanceMeters / targetDistanceMeters);
+  }, [recorder.distanceMeters, targetDistanceMeters]);
+
+  const isOffRoute = useMemo(() => {
+    if (
+      !isRanked ||
+      recorder.status !== 'recording' ||
+      !recorder.currentPos ||
+      !guidePoints ||
+      guidePoints.length < 2
+    ) {
+      return false;
+    }
+    return minDistanceToRouteMeters(recorder.currentPos, guidePoints) > 80;
+  }, [isRanked, recorder.status, recorder.currentPos, guidePoints]);
+
   const handleStart = async () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     const started = await recorder.start();
@@ -74,7 +115,10 @@ export function RecordRunScreen() {
   const openFinishModal = () => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     recorder.pause();
-    setSaveTitle(defaultRunTitle());
+    setSaveTitle(
+      recorder.activeRoute?.name ||
+        (isRanked ? `${tierMeta.label} Ranked Run` : defaultRunTitle()),
+    );
     setSaveNotes('');
     setSaveModalOpen(true);
   };
@@ -100,7 +144,7 @@ export function RecordRunScreen() {
     }
 
     try {
-      await createActivity.mutateAsync({
+      const created = await createActivity.mutateAsync({
         title: saveTitle.trim(),
         notes: saveNotes.trim() || null,
         source: 'gps',
@@ -113,10 +157,14 @@ export function RecordRunScreen() {
         timezone: deviceTimezone(),
         route_points: recorder.routePoints,
         community_id: selectedCommunityId,
+        run_mode: recorder.runMode,
+        ranked_tier: isRanked ? recorder.rankedTier : null,
+        recommended_route_id: isRanked ? (recorder.activeRoute?.id ?? null) : null,
       });
       setSaveModalOpen(false);
       recorder.discard();
-      Alert.alert('Run saved', 'Your GPS run and route have been synced to playon-app dev.');
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setSavedActivity(created);
     } catch (err) {
       Alert.alert(
         'Could not save run',
@@ -134,7 +182,7 @@ export function RecordRunScreen() {
     }
     try {
       const secs = Math.round(mins * 60);
-      await createActivity.mutateAsync({
+      const created = await createActivity.mutateAsync({
         title: manualTitle.trim(),
         notes: manualNotes.trim() || null,
         source: 'manual',
@@ -144,9 +192,10 @@ export function RecordRunScreen() {
         starts_at: new Date().toISOString(),
         timezone: deviceTimezone(),
         community_id: manualCommunityId,
+        run_mode: 'classic',
       });
       setManualOpen(false);
-      Alert.alert('Run logged', 'Manual workout saved to your activities and club leaderboard.');
+      setSavedActivity(created);
     } catch (err) {
       Alert.alert('Could not save', err instanceof ApiError ? err.firstError() : 'Request failed.');
     }
@@ -159,13 +208,13 @@ export function RecordRunScreen() {
 
   const topScrim =
     mode === 'dark'
-      ? (['rgba(11,12,15,0.78)', 'rgba(11,12,15,0.0)'] as const)
-      : (['rgba(244,245,247,0.82)', 'rgba(244,245,247,0.0)'] as const);
+      ? (['rgba(11,12,15,0.8)', 'rgba(11,12,15,0.0)'] as const)
+      : (['rgba(244,245,247,0.86)', 'rgba(244,245,247,0.0)'] as const);
 
   const bottomScrim =
     mode === 'dark'
-      ? (['rgba(11,12,15,0.0)', 'rgba(11,12,15,0.85)'] as const)
-      : (['rgba(244,245,247,0.0)', 'rgba(244,245,247,0.88)'] as const);
+      ? (['rgba(11,12,15,0.0)', 'rgba(11,12,15,0.88)'] as const)
+      : (['rgba(244,245,247,0.0)', 'rgba(244,245,247,0.9)'] as const);
 
   const gpsColor =
     recorder.permissionState === 'denied'
@@ -179,21 +228,24 @@ export function RecordRunScreen() {
       ? 'GPS OFF'
       : recorder.currentPos
         ? recorder.backgroundTrackingActive
-          ? `BG GPS ±${Math.round(recorder.gpsAccuracy ?? 0)}M`
+          ? `BG ±${Math.round(recorder.gpsAccuracy ?? 0)}M`
           : recorder.gpsAccuracy
             ? `GPS ±${Math.round(recorder.gpsAccuracy)}M`
             : 'GPS LOCK'
         : 'LOCATING...';
 
+  const rankedResult = savedActivity?.ranked_result ?? null;
+
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
-      {/* Full-Bleed Live Vector Map */}
+      {/* Full-Bleed Live Vector Map (+ Ghost Guide Track in Ranked Curated Mode) */}
       <RouteMap
         points={recorder.routePoints}
+        guidePoints={guidePoints}
         currentPosition={recorder.currentPos}
         liveFollow
         edgeToEdge
-        bottomPadding={300}
+        bottomPadding={isRanked ? 340 : 300}
       />
 
       {/* Subtle Top & Bottom Legibility Scrims */}
@@ -203,35 +255,74 @@ export function RecordRunScreen() {
       {/* Floating Liquid Glass Top Chrome */}
       <SafeAreaView edges={['top']} pointerEvents="box-none" style={styles.topOverlay}>
         <View style={styles.topRow} pointerEvents="box-none">
-          <GlassSurface
-            interactive
-            style={styles.gpsPill}
-            contentStyle={styles.gpsPillContent}
-          >
-            <View style={[styles.gpsDot, { backgroundColor: gpsColor }]} />
-            <Text style={[styles.gpsPillText, { color: colors.ink }]}>{gpsLabel}</Text>
-          </GlassSurface>
+          <View style={styles.topLeftGroup}>
+            {recorder.status === 'idle' ? (
+              <Pressable
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  navigation.goBack();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Back to mode selection"
+              >
+                <GlassSurface
+                  interactive
+                  style={styles.backCircle}
+                  contentStyle={styles.backCircleInner}
+                >
+                  <Ionicons name="chevron-back" size={20} color={colors.ink} />
+                </GlassSurface>
+              </Pressable>
+            ) : null}
 
-          <Pressable
-            onPress={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setManualTitle(defaultRunTitle());
-              setManualNotes('');
-              setManualOpen(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Log manual or treadmill run"
-          >
             <GlassSurface
               interactive
-              style={styles.iconGlassBtn}
-              contentStyle={styles.iconGlassInner}
+              style={styles.gpsPill}
+              contentStyle={styles.gpsPillContent}
             >
-              <Ionicons name="create-outline" size={18} color={colors.ink} />
-              <Text style={[styles.manualBtnLabel, { color: colors.ink }]}>Manual</Text>
+              <View style={[styles.gpsDot, { backgroundColor: gpsColor }]} />
+              <Text style={[styles.gpsPillText, { color: colors.ink }]}>{gpsLabel}</Text>
             </GlassSurface>
-          </Pressable>
+          </View>
+
+          {!isRanked ? (
+            <Pressable
+              onPress={() => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setManualTitle(defaultRunTitle());
+                setManualNotes('');
+                setManualOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Log manual or treadmill run"
+            >
+              <GlassSurface
+                interactive
+                style={styles.iconGlassBtn}
+                contentStyle={styles.iconGlassInner}
+              >
+                <Ionicons name="create-outline" size={18} color={colors.ink} />
+                <Text style={[styles.manualBtnLabel, { color: colors.ink }]}>Manual</Text>
+              </GlassSurface>
+            </Pressable>
+          ) : (
+            <GlassSurface style={styles.modeTagPill} contentStyle={styles.modeTagInner}>
+              <View style={[styles.gpsDot, { backgroundColor: tierMeta.accentColor }]} />
+              <Text style={[styles.gpsPillText, { color: colors.ink }]}>
+                {tierMeta.label.toUpperCase()}
+              </Text>
+            </GlassSurface>
+          )}
         </View>
+
+        {isOffRoute ? (
+          <View style={styles.offRouteWrap}>
+            <View style={[styles.offRoutePill, { backgroundColor: colors.danger }]}>
+              <Ionicons name="alert-circle" size={14} color="#FFFFFF" />
+              <Text style={styles.offRouteText}>Off route (&gt;80m from dashed track)</Text>
+            </View>
+          </View>
+        ) : null}
       </SafeAreaView>
 
       {/* Floating Liquid Glass Telemetry Deck */}
@@ -244,9 +335,44 @@ export function RecordRunScreen() {
           style={styles.hudGlass}
           contentStyle={styles.hudInner}
         >
+          {/* Ranked Objective Strip */}
+          {isRanked && targetDistanceMeters ? (
+            <View style={styles.rankedStrip}>
+              <View style={styles.rankedStripTop}>
+                <Text numberOfLines={1} style={[styles.rankedTargetTitle, { color: colors.ink }]}>
+                  {recorder.activeRoute
+                    ? recorder.activeRoute.name
+                    : `${tierMeta.label} Own Route`}
+                </Text>
+                <Text style={[styles.rankedTargetPct, { color: tierMeta.accentColor }]}>
+                  {(recorder.distanceMeters / 1000).toFixed(2)} /{' '}
+                  {(targetDistanceMeters / 1000).toFixed(1)} km
+                </Text>
+              </View>
+              <View style={[styles.progressTrack, { backgroundColor: colors.surfaceMuted }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${Math.round(progressRatio * 100)}%`,
+                      backgroundColor: tierMeta.accentColor,
+                    },
+                  ]}
+                />
+              </View>
+              {recorder.rankedTier === 'pace_willi' && !recorder.activeRoute ? (
+                <Text style={[styles.bossHint, { color: colors.inkMuted }]}>
+                  Boss gate: &lt;= 5:15/km OR +300m elev (now +{Math.round(recorder.elevationGain)}m) OR 21.1 km
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
           <View style={styles.hudTopRow}>
             <View>
-              <Text style={[styles.hudEyebrow, { color: colors.inkMuted }]}>MOVING TIME</Text>
+              <Text style={[styles.hudEyebrow, { color: colors.inkMuted }]}>
+                {isRanked ? `RANKED · ${formatTierLabel(recorder.rankedTier).toUpperCase()}` : 'CLASSIC · MOVING TIME'}
+              </Text>
               <Text style={[styles.heroClock, { color: colors.ink }]}>
                 {formatStopwatch(recorder.movingSeconds)}
               </Text>
@@ -285,16 +411,16 @@ export function RecordRunScreen() {
             </View>
             <View style={[styles.metricDivider, { backgroundColor: colors.glassBorder }]} />
             <View style={styles.metricColSmall}>
-              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>PTS</Text>
+              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>ELEV</Text>
               <Text style={[styles.metricVal, { color: colors.ink }]}>
-                {recorder.routePoints.length}
+                +{Math.round(recorder.elevationGain)}m
               </Text>
             </View>
           </View>
 
           {recorder.status === 'idle' ? (
             <Button
-              label="START GPS RUN"
+              label={isRanked ? `START ${tierMeta.label.toUpperCase()} RUN` : 'START GPS RUN'}
               icon="play"
               variant="primary"
               haptic="medium"
@@ -346,10 +472,12 @@ export function RecordRunScreen() {
       >
         <View style={styles.modalBackdrop}>
           <GlassSurface style={styles.modalSheetShell} contentStyle={styles.modalSheet}>
-            <Text style={[styles.modalTitle, { color: colors.ink }]}>Save GPS run</Text>
+            <Text style={[styles.modalTitle, { color: colors.ink }]}>
+              {isRanked ? 'Finish Ranked run' : 'Save GPS run'}
+            </Text>
             <Text style={[styles.modalSummary, { color: colors.accentSoftInk }]}>
               {formatDistanceKm(recorder.distanceMeters)} ·{' '}
-              {formatStopwatch(recorder.movingSeconds)} · {recorder.routePoints.length} GPS pts
+              {formatStopwatch(recorder.movingSeconds)} · +{Math.round(recorder.elevationGain)}m elev
             </Text>
 
             <TextField
@@ -433,6 +561,121 @@ export function RecordRunScreen() {
                 style={{ flex: 1 }}
               />
             </View>
+          </GlassSurface>
+        </View>
+      </Modal>
+
+      {/* Post-Run Celebration & Share Result Modal */}
+      <Modal
+        visible={savedActivity !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSavedActivity(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <GlassSurface style={styles.modalSheetShell} contentStyle={styles.modalSheet}>
+            {savedActivity ? (
+              <>
+                <View style={styles.resultHeader}>
+                  <Badge
+                    label={
+                      rankedResult
+                        ? rankedResult.ranked_completed
+                          ? `RANKED CLEARED · +${rankedResult.xp_earned} XP`
+                          : 'SAVED AS UNRANKED'
+                        : 'RUN SAVED'
+                    }
+                    tone={
+                      rankedResult
+                        ? rankedResult.ranked_completed
+                          ? 'volt'
+                          : 'warning'
+                        : 'accent'
+                    }
+                  />
+                  {rankedResult?.leveled_up ? (
+                    <Badge
+                      label={`LEVEL UP! LVL ${rankedResult.new_level}`}
+                      tone="accent"
+                    />
+                  ) : null}
+                </View>
+
+                <Text style={[styles.modalTitle, { color: colors.ink }]}>
+                  {savedActivity.title}
+                </Text>
+
+                <Text style={[styles.modalSummary, { color: colors.accentSoftInk }]}>
+                  {savedActivity.distance_km.toFixed(2)} km ·{' '}
+                  {formatPace(savedActivity.average_pace_sec_per_km)} ·{' '}
+                  {formatStopwatch(savedActivity.moving_time_seconds)}
+                </Text>
+
+                {rankedResult ? (
+                  <View style={[styles.resultBox, { backgroundColor: colors.surfaceMuted }]}>
+                    <Text style={[styles.resultReason, { color: colors.ink }]}>
+                      {rankedResult.reason}
+                    </Text>
+
+                    {rankedResult.ranked_completed ? (
+                      <View style={styles.xpBreakdown}>
+                        <Text style={[styles.xpLine, { color: colors.inkMuted }]}>
+                          Base +{rankedResult.base_xp} XP · Dist +{rankedResult.distance_bonus_xp} XP
+                          {' · '}Elev +{rankedResult.elevation_bonus_xp} XP
+                          {rankedResult.first_clear_bonus_xp > 0
+                            ? ` · First-Clear +${rankedResult.first_clear_bonus_xp} XP`
+                            : ''}
+                        </Text>
+                        <Text style={[styles.xpTotal, { color: colors.accentSoftInk }]}>
+                          LVL {rankedResult.new_level} · {rankedResult.athlete_title} (
+                          {rankedResult.total_xp} Total XP)
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {rankedResult.pace_willi_just_unlocked ? (
+                      <View style={[styles.unlockBanner, { backgroundColor: colors.accentSoft }]}>
+                        <Ionicons name="flame" size={16} color={colors.accentSoftInk} />
+                        <Text style={[styles.unlockBannerText, { color: colors.accentSoftInk }]}>
+                          Pace Willi Boss Tier is now UNLOCKED!
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {rankedResult.newly_earned_badges.length > 0 ? (
+                      <View style={styles.badgeWrap}>
+                        {rankedResult.newly_earned_badges.map((b) => (
+                          <Badge key={b.badge_code} label={b.badge_name} tone="volt" />
+                        ))}
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                <View style={styles.modalBtns}>
+                  <Button
+                    label="Done"
+                    variant="secondary"
+                    onPress={() => {
+                      setSavedActivity(null);
+                      navigation.popToTop();
+                    }}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    label="Share Run Card"
+                    icon="share-outline"
+                    variant="primary"
+                    onPress={() => {
+                      const act = savedActivity;
+                      setSavedActivity(null);
+                      navigation.replace('ShareActivity', { activity: act });
+                    }}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </>
+            ) : null}
           </GlassSurface>
         </View>
       </Modal>
@@ -567,7 +810,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 360,
+    height: 390,
   },
   topOverlay: {
     position: 'absolute',
@@ -582,6 +825,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
+  topLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  backCircle: {
+    borderRadius: 999,
+  },
+  backCircleInner: {
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   gpsPill: {
     borderRadius: 999,
   },
@@ -590,6 +847,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 14,
+    minHeight: 42,
+  },
+  modeTagPill: {
+    borderRadius: 999,
+  },
+  modeTagInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
     minHeight: 42,
   },
   gpsDot: {
@@ -617,6 +884,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
+  offRouteWrap: {
+    marginTop: 10,
+    alignItems: 'center',
+  },
+  offRoutePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  offRouteText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
   hudOverlay: {
     position: 'absolute',
     left: 16,
@@ -632,7 +916,39 @@ const styles = StyleSheet.create({
   },
   hudInner: {
     padding: 18,
-    gap: 14,
+    gap: 12,
+  },
+  rankedStrip: {
+    gap: 6,
+  },
+  rankedStripTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  rankedTargetTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    flex: 1,
+  },
+  rankedTargetPct: {
+    fontSize: 12,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  bossHint: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   hudTopRow: {
     flexDirection: 'row',
@@ -645,10 +961,10 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   heroClock: {
-    fontSize: 44,
+    fontSize: 42,
     fontWeight: '900',
     letterSpacing: -1,
-    lineHeight: 50,
+    lineHeight: 48,
     fontVariant: ['tabular-nums'],
   },
   metricsStrip: {
@@ -656,13 +972,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
   metricCol: {
     flex: 1,
   },
   metricColSmall: {
-    width: 58,
+    width: 68,
     alignItems: 'flex-end',
   },
   metricDivider: {
@@ -696,7 +1012,7 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(6, 7, 10, 0.7)',
+    backgroundColor: 'rgba(6, 7, 10, 0.72)',
     justifyContent: 'flex-end',
   },
   modalSheetShell: {
@@ -711,7 +1027,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '900',
   },
   modalSummary: {
     fontSize: 14,
@@ -738,5 +1054,48 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     marginTop: 4,
+  },
+  resultHeader: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  resultBox: {
+    borderRadius: 16,
+    padding: 14,
+    gap: 10,
+  },
+  resultReason: {
+    fontSize: 14,
+    fontWeight: '700',
+    lineHeight: 20,
+  },
+  xpBreakdown: {
+    gap: 4,
+  },
+  xpLine: {
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  xpTotal: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  unlockBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 12,
+  },
+  unlockBannerText: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  badgeWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
   },
 });

@@ -27,6 +27,7 @@ import {
   formatDurationLabel,
   formatPace,
 } from '../../utils/format';
+import { formatTierLabel, getTierMeta } from '../../utils/ranked';
 import type { ActivitiesStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<ActivitiesStackParamList, 'ActivitiesList'>;
@@ -233,12 +234,20 @@ export function ActivitiesScreen({ navigation }: Props) {
                       {formatDateTime(item.starts_at, item.timezone)}
                     </Text>
                   </View>
-                  <Badge
-                    label={item.source.toUpperCase()}
-                    tone={
-                      item.source === 'gps' ? 'volt' : item.source === 'gpx' ? 'accent' : 'neutral'
-                    }
-                  />
+                  <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                    {item.run_mode === 'ranked' && item.ranked_completed ? (
+                      <Badge
+                        label={`${formatTierLabel(item.ranked_tier).toUpperCase()} +${item.xp_earned ?? 0} XP`}
+                        tone={getTierMeta(item.ranked_tier).badgeTone}
+                      />
+                    ) : null}
+                    <Badge
+                      label={item.source.toUpperCase()}
+                      tone={
+                        item.source === 'gps' ? 'volt' : item.source === 'gpx' ? 'accent' : 'neutral'
+                      }
+                    />
+                  </View>
                 </View>
 
                 <View style={[styles.statsRow, { borderTopColor: colors.border }]}>
