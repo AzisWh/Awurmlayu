@@ -11,7 +11,6 @@ Full-stack running community management platform with an ASP.NET Core (`.NET 10`
 | `Backend/` | ASP.NET Core `.NET 10` (C#), EF Core 10, MySQL (`awurawurun_dotnet`) | REST API for Web & Mobile (`Awurun.Api`) + xUnit integration tests (`Awurun.Tests`) + Insomnia collection (`awurun-insomnia-collection.json`) |
 | `frontendweb/` | Vue 3, TypeScript, Pinia, Vue Router, Tailwind CSS v4 | Web operations dashboard strictly for **Community Owners & Admins** |
 | `frontendmobile/` | React Native (Expo SDK 58), TypeScript, Zustand, TanStack React Query, `expo-location`, OpenStreetMap/Leaflet | Mobile app for **Members / Runners** (GPS run recorder, GPX import, schedules, event registration, leaderboards) |
-| `administrator/` | Legacy Laravel 13 + Inertia + React | Original reference implementation (kept untouched) |
 
 ---
 
