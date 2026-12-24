@@ -70,7 +70,30 @@
         }
       ],
       "expo-sharing",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "playon-app dev accesses your photo library so you can pick a background photo for your activity share card.",
+          "cameraPermission": "playon-app dev uses your camera so you can snap a post-run photo for your shareable activity card."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "playon-app dev accesses your photo library to pick and save run share cards.",
+          "savePhotosPermission": "playon-app dev saves your generated run share card image to your Photos library.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ]
   }
 }
