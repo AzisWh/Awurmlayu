@@ -10,11 +10,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
 import { ApiError } from '../../api/client';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useThemeStore } from '../../stores/useThemeStore';
+import { RADIUS } from '../../theme/tokens';
+import { TYPE } from '../../theme/typography';
 import { AppBackdrop } from '../../components/AppBackdrop';
-import { GlassSurface } from '../../components/GlassSurface';
+import { SquareAvatar } from '../../components/PlayOnPrimitives';
 import { Button, TextField } from '../../components/UiPrimitives';
 import type { AuthStackParamList } from '../../navigation/types';
 
@@ -54,26 +57,40 @@ export function RegisterScreen({ navigation }: Props) {
           style={{ flex: 1 }}
         >
           <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-            <View style={{ gap: 6 }}>
-              <Text style={[styles.eyebrow, { color: colors.voltSoftInk }]}>JOIN PLAYON-APP DEV</Text>
-              <Text style={[styles.title, { color: colors.ink }]}>Create runner account</Text>
-              <Text style={[styles.subtitle, { color: colors.inkMuted }]}>
-                Record GPS runs, RSVP for race events, and compete on club leaderboards.
+            <View style={styles.topRow}>
+              <Pressable
+                onPress={() => navigation.goBack()}
+                accessibilityRole="button"
+                accessibilityLabel="Back to sign in"
+                style={styles.backBtn}
+              >
+                <Ionicons name="chevron-back" size={24} color={colors.ink} />
+              </Pressable>
+              <View style={styles.brandRow}>
+                <SquareAvatar initials="PO" size={32} />
+                <Text style={[TYPE.bodyStrong, { color: colors.ink }]}>playon-app dev</Text>
+              </View>
+            </View>
+
+            <View style={{ gap: 8 }}>
+              <Text style={[TYPE.headingHero, { color: colors.ink }]}>Create account</Text>
+              <Text style={[TYPE.body, { color: colors.inkMuted }]}>
+                Record GPS runs, climb Ranked tiers, and compete on club leaderboards.
               </Text>
             </View>
 
-            <GlassSurface style={styles.cardGlass} contentStyle={styles.cardInner}>
-              {error ? (
-                <View
-                  style={[
-                    styles.errorBanner,
-                    { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
-                  ]}
-                >
-                  <Text style={[styles.errorText, { color: colors.dangerSoftInk }]}>{error}</Text>
-                </View>
-              ) : null}
+            {error ? (
+              <View
+                style={[
+                  styles.errorBanner,
+                  { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
+                ]}
+              >
+                <Text style={[TYPE.bodySmall, { color: colors.dangerSoftInk }]}>{error}</Text>
+              </View>
+            ) : null}
 
+            <View style={styles.formStack}>
               <TextField
                 label="Full name"
                 value={name}
@@ -87,7 +104,7 @@ export function RegisterScreen({ navigation }: Props) {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
-                placeholder="runner@example.com"
+                placeholder="runner@playon.test"
               />
               <TextField
                 label="Password"
@@ -97,20 +114,22 @@ export function RegisterScreen({ navigation }: Props) {
                 placeholder="At least 8 characters"
               />
 
-              <Button
-                label={submitting ? 'Creating account...' : 'CREATE ACCOUNT'}
-                onPress={() => void handleRegister()}
-                loading={submitting}
-                haptic="medium"
-              />
-
-              <View style={styles.footerRow}>
-                <Text style={{ color: colors.inkMuted, fontSize: 14 }}>Already registered?</Text>
-                <Pressable onPress={() => navigation.goBack()}>
-                  <Text style={[styles.linkText, { color: colors.accent }]}>Sign in</Text>
-                </Pressable>
+              <View style={styles.ctaStack}>
+                <Button
+                  label={submitting ? 'Creating account...' : 'Create account'}
+                  arrow
+                  variant="primary"
+                  onPress={() => void handleRegister()}
+                  loading={submitting}
+                  haptic="medium"
+                />
+                <Button
+                  label="Back to sign in"
+                  variant="outline"
+                  onPress={() => navigation.goBack()}
+                />
               </View>
-            </GlassSurface>
+            </View>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -120,49 +139,38 @@ export function RegisterScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   scroll: {
-    padding: 20,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 28,
     gap: 20,
     flexGrow: 1,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'flex-start',
     justifyContent: 'center',
   },
-  eyebrow: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.1,
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  cardGlass: {
-    borderRadius: 24,
-  },
-  cardInner: {
-    padding: 20,
+  formStack: {
     gap: 14,
+  },
+  ctaStack: {
+    gap: 10,
+    marginTop: 6,
   },
   errorBanner: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
     padding: 12,
-  },
-  errorText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  footerRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 4,
-  },
-  linkText: {
-    fontSize: 14,
-    fontWeight: '800',
   },
 });

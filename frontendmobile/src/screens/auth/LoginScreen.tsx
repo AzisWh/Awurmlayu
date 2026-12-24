@@ -10,12 +10,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { ApiError } from '../../api/client';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useThemeStore } from '../../stores/useThemeStore';
+import { RADIUS } from '../../theme/tokens';
+import { TYPE } from '../../theme/typography';
 import { AppBackdrop } from '../../components/AppBackdrop';
-import { GlassSurface } from '../../components/GlassSurface';
+import { SquareAvatar } from '../../components/PlayOnPrimitives';
 import { Button, ServerUrlModal, TextField } from '../../components/UiPrimitives';
 import type { AuthStackParamList } from '../../navigation/types';
 
@@ -52,6 +54,8 @@ export function LoginScreen({ navigation }: Props) {
     }
   };
 
+  const displayHost = apiUrl.replace(/^https?:\/\//, '');
+
   return (
     <AppBackdrop>
       <SafeAreaView style={{ flex: 1 }}>
@@ -60,39 +64,39 @@ export function LoginScreen({ navigation }: Props) {
           style={{ flex: 1 }}
         >
           <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+            {/* Top Brand + Theme Mode Switch */}
             <View style={styles.topRow}>
               <View style={styles.brandRow}>
-                <View style={[styles.logoBox, { backgroundColor: colors.accent }]}>
-                  <Text style={[styles.logoText, { color: colors.accentFg }]}>PO</Text>
-                </View>
-                <Text style={[styles.brandName, { color: colors.ink }]}>playon-app dev</Text>
+                <SquareAvatar initials="PO" size={34} />
+                <Text style={[TYPE.bodyStrong, { color: colors.ink }]}>playon-app dev</Text>
               </View>
               <Pressable
-                onPress={toggleTheme}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  toggleTheme();
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Toggle color theme"
+                style={({ pressed }) => [
+                  styles.modeBtn,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
               >
-                <GlassSurface interactive style={styles.iconPill} contentStyle={styles.iconInner}>
-                  <Ionicons
-                    name={mode === 'light' ? 'moon' : 'sunny'}
-                    size={18}
-                    color={colors.ink}
-                  />
-                </GlassSurface>
+                <Text style={[TYPE.labelSmall, { color: colors.ink }]}>
+                  {mode === 'dark' ? 'Light mode' : 'Dark mode'}
+                </Text>
               </Pressable>
             </View>
 
-            <View style={styles.hero}>
-              <Text style={[styles.eyebrow, { color: colors.voltSoftInk }]}>
-                LIVE GPS · CLUBS · LEADERBOARDS
+            {/* Editorial Athletic Hero */}
+            <View style={styles.mainContent}>
+              <Text style={[TYPE.headingHero, { color: colors.ink }]}>
+                Track every stride.{'\n'}Run with your club.
               </Text>
-              <Text style={[styles.headline, { color: colors.ink }]}>
-                Track every stride. Run with your club.
-              </Text>
-            </View>
-
-            <GlassSurface style={styles.cardGlass} contentStyle={styles.cardInner}>
-              <Text style={[styles.cardTitle, { color: colors.ink }]}>Runner sign in</Text>
 
               {error ? (
                 <View
@@ -101,54 +105,62 @@ export function LoginScreen({ navigation }: Props) {
                     { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
                   ]}
                 >
-                  <Text style={[styles.errorText, { color: colors.dangerSoftInk }]}>{error}</Text>
+                  <Text style={[TYPE.bodySmall, { color: colors.dangerSoftInk }]}>{error}</Text>
                 </View>
               ) : null}
 
-              <TextField
-                label="Email address"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder="member@playon.test"
-              />
+              <View style={styles.formStack}>
+                <TextField
+                  label="Email address"
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholder="member@playon.test"
+                />
 
-              <TextField
-                label="Password"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                placeholder="Enter password"
-              />
+                <TextField
+                  label="Password"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                  placeholder="Enter password"
+                />
 
-              <Button
-                label={submitting ? 'Signing in...' : 'SIGN IN'}
-                onPress={() => void handleLogin()}
-                loading={submitting}
-                haptic="medium"
-                style={{ marginTop: 4 }}
-              />
-
-              <View style={styles.footerLinkRow}>
-                <Text style={{ color: colors.inkMuted, fontSize: 14 }}>New runner?</Text>
-                <Pressable onPress={() => navigation.navigate('Register')}>
-                  <Text style={[styles.linkText, { color: colors.accent }]}>Create account</Text>
-                </Pressable>
-              </View>
-            </GlassSurface>
-
-            <Pressable onPress={() => setServerModalOpen(true)}>
-              <GlassSurface interactive style={styles.serverGlass} contentStyle={styles.serverBar}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.serverLabel, { color: colors.inkMuted }]}>API SERVER</Text>
-                  <Text style={[styles.serverUrl, { color: colors.ink }]} numberOfLines={1}>
-                    {apiUrl}
-                  </Text>
+                <View style={styles.ctaStack}>
+                  <Button
+                    label={submitting ? 'Signing in...' : 'Sign in'}
+                    arrow
+                    variant="primary"
+                    onPress={() => void handleLogin()}
+                    loading={submitting}
+                    haptic="medium"
+                  />
+                  <Button
+                    label="Create account"
+                    variant="outline"
+                    onPress={() => navigation.navigate('Register')}
+                  />
                 </View>
-                <Text style={[styles.linkText, { color: colors.accent }]}>Change</Text>
-              </GlassSurface>
+              </View>
+            </View>
+
+            {/* Bottom Hairline API Server Bar */}
+            <Pressable
+              onPress={() => setServerModalOpen(true)}
+              style={({ pressed }) => [
+                styles.serverRow,
+                { borderTopColor: colors.border, opacity: pressed ? 0.78 : 1 },
+              ]}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[TYPE.labelSmall, { color: colors.ink }]}>API server</Text>
+                <Text numberOfLines={1} style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
+                  {displayHost}
+                </Text>
+              </View>
+              <Text style={[TYPE.labelSmall, { color: colors.accentText }]}>Change</Text>
             </Pressable>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -167,106 +179,54 @@ export function LoginScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   scroll: {
-    padding: 20,
-    gap: 20,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 24,
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    gap: 24,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  logoBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+  modeBtn: {
+    minHeight: 38,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logoText: {
-    fontWeight: '900',
-    fontSize: 13,
+  mainContent: {
+    gap: 22,
   },
-  brandName: {
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: 1.2,
-  },
-  iconPill: {
-    borderRadius: 999,
-  },
-  iconInner: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hero: { gap: 8 },
-  eyebrow: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.1,
-  },
-  headline: {
-    fontSize: 32,
-    fontWeight: '900',
-    lineHeight: 38,
-    letterSpacing: -0.6,
-  },
-  cardGlass: {
-    borderRadius: 24,
-  },
-  cardInner: {
-    padding: 20,
+  formStack: {
     gap: 14,
   },
-  cardTitle: {
-    fontSize: 19,
-    fontWeight: '800',
+  ctaStack: {
+    gap: 10,
+    marginTop: 6,
   },
   errorBanner: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
     padding: 12,
   },
-  errorText: {
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  footerLinkRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 4,
-  },
-  linkText: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  serverGlass: {
-    borderRadius: 18,
-  },
-  serverBar: {
-    padding: 14,
+  serverRow: {
+    borderTopWidth: 1,
+    paddingTop: 14,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 12,
-  },
-  serverLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  serverUrl: {
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: 2,
+    minHeight: 54,
   },
 });

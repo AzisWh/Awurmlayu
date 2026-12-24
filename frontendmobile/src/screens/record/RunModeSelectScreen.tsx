@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
@@ -7,9 +7,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRankedProfile } from '../../hooks/useRanked';
 import { useRunRecorderStore } from '../../stores/useRunRecorderStore';
 import { useThemeStore } from '../../stores/useThemeStore';
+import { TYPE } from '../../theme/typography';
 import { AppBackdrop } from '../../components/AppBackdrop';
-import { GlassSurface } from '../../components/GlassSurface';
-import { Badge, Button, Card } from '../../components/UiPrimitives';
+import {
+  AccentHeroCard,
+  SlantedProgressBar,
+  TierBars,
+} from '../../components/PlayOnPrimitives';
+import { Button, Card } from '../../components/UiPrimitives';
 import { formatDistanceKm, formatStopwatch } from '../../utils/format';
 import { formatTierLabel, RANKED_TIERS } from '../../utils/ranked';
 import type { RecordStackParamList } from '../../navigation/types';
@@ -49,165 +54,140 @@ export function RunModeSelectScreen({ navigation }: Props) {
     <AppBackdrop>
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <View style={{ gap: 4 }}>
-            <Text style={[styles.eyebrow, { color: colors.accentSoftInk }]}>START RUNNING</Text>
-            <Text style={[styles.heading, { color: colors.ink }]}>Choose your mode</Text>
-            <Text style={[styles.subtitle, { color: colors.inkMuted }]}>
-              Go for a free Classic run or climb the 4-tier Ranked ladder for XP and badges.
+          <View style={{ gap: 6 }}>
+            <Text style={[TYPE.headingPage, { color: colors.ink }]}>Choose your mode</Text>
+            <Text style={[TYPE.body, { color: colors.inkMuted }]}>
+              Run free, or climb four Ranked tiers for XP and badges.
             </Text>
           </View>
 
           {isRunActive ? (
-            <GlassSurface style={styles.activeBanner} contentStyle={styles.activeBannerInner}>
+            <AccentHeroCard>
               <View style={styles.rowBetween}>
-                <Badge
-                  label={recorderStatus === 'recording' ? 'LIVE RUN ACTIVE' : 'RUN PAUSED'}
-                  tone="accent"
-                />
-                <Text style={[styles.activeStats, { color: colors.ink }]}>
+                <Text style={[TYPE.captionStrong, { color: colors.accentFg }]}>
+                  {recorderStatus === 'recording' ? 'Live run active' : 'Run paused'}
+                </Text>
+                <Text
+                  style={[
+                    TYPE.labelSmall,
+                    { color: colors.accentFg, fontVariant: ['tabular-nums'] },
+                  ]}
+                >
                   {formatDistanceKm(distanceMeters)} · {formatStopwatch(movingSeconds)}
                 </Text>
               </View>
-              <Text style={[styles.activeModeSub, { color: colors.inkMuted }]}>
+              <Text style={[TYPE.body, { color: colors.accentFg, opacity: 0.9 }]}>
                 Mode: {runMode === 'ranked' ? `Ranked (${formatTierLabel(rankedTier)})` : 'Classic'}
               </Text>
               <Button
                 label="Return to live tracker"
-                icon="navigate"
-                variant="primary"
+                arrow
+                variant="onAccent"
                 onPress={() => navigation.navigate('RecordRun')}
               />
-            </GlassSurface>
+            </AccentHeroCard>
           ) : null}
 
-          {/* Mode 1: Classic */}
-          <Pressable
-            onPress={handleStartClassic}
-            disabled={isRunActive}
-            style={({ pressed }) => ({ opacity: isRunActive ? 0.55 : pressed ? 0.9 : 1 })}
-          >
-            <GlassSurface style={styles.modeCard} contentStyle={styles.modeInner}>
-              <View style={styles.rowBetween}>
-                <View style={[styles.iconBadge, { backgroundColor: colors.voltSoft }]}>
-                  <Ionicons name="walk-outline" size={24} color={colors.voltSoftInk} />
-                </View>
-                <Badge label="FREE RUN" tone="volt" />
-              </View>
-
-              <View style={{ gap: 4 }}>
-                <Text style={[styles.modeTitle, { color: colors.ink }]}>Classic Run</Text>
-                <Text style={[styles.modeDesc, { color: colors.inkMuted }]}>
-                  No tier rules or distance targets. Track GPS route, pace, time, and elevation
-                  freely and save straight to your activity log.
-                </Text>
-              </View>
-
-              <View style={[styles.modeFooter, { borderTopColor: colors.glassBorder }]}>
-                <Text style={[styles.ctaText, { color: colors.voltSoftInk }]}>
-                  Open GPS tracker
-                </Text>
-                <Ionicons name="arrow-forward" size={18} color={colors.voltSoftInk} />
-              </View>
-            </GlassSurface>
-          </Pressable>
+          {/* Mode 1: Classic Run */}
+          <Card style={{ gap: 12, opacity: isRunActive ? 0.55 : 1 }}>
+            <View style={styles.rowBetween}>
+              <Text style={[TYPE.headingSection, { color: colors.ink }]}>Classic run</Text>
+              <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>Free run</Text>
+            </View>
+            <Text style={[TYPE.body, { color: colors.inkMuted }]}>
+              No tiers, no distance targets. Track route, pace, time and elevation, then save it to
+              your log.
+            </Text>
+            <Button
+              label="Open GPS tracker"
+              arrow
+              variant="inverse"
+              disabled={isRunActive}
+              onPress={handleStartClassic}
+            />
+          </Card>
 
           {/* Mode 2: Ranked */}
-          <Pressable
-            onPress={handleOpenRanked}
-            disabled={isRunActive}
-            style={({ pressed }) => ({ opacity: isRunActive ? 0.55 : pressed ? 0.9 : 1 })}
-          >
-            <GlassSurface style={styles.modeCard} contentStyle={styles.modeInner}>
-              <View style={styles.rowBetween}>
-                <View style={[styles.iconBadge, { backgroundColor: colors.accentSoft }]}>
-                  <Ionicons name="trophy-outline" size={24} color={colors.accentSoftInk} />
-                </View>
-                <Badge
-                  label={
-                    profile
-                      ? `LVL ${profile.current_level} · ${profile.athlete_title.toUpperCase()}`
-                      : '4 TIERS · XP'
-                  }
-                  tone="accent"
-                />
-              </View>
+          <AccentHeroCard style={{ opacity: isRunActive ? 0.55 : 1 }}>
+            <View style={{ gap: 6 }}>
+              <Text style={[TYPE.headingSection, { color: colors.accentFg }]}>Ranked</Text>
+              <Text style={[TYPE.body, { color: colors.accentFg, opacity: 0.92 }]}>
+                Run set routes on Semarang roads, or hit a distance on your own route.
+              </Text>
+            </View>
 
-              <View style={{ gap: 4 }}>
-                <Text style={[styles.modeTitle, { color: colors.ink }]}>Ranked Mode</Text>
-                <Text style={[styles.modeDesc, { color: colors.inkMuted }]}>
-                  Run curated Semarang road tracks with a live map guide or hit KM targets on your
-                  own route to earn XP, level up, and unlock Pace Willi.
-                </Text>
-              </View>
-
-              {/* Compact 4-Tier Preview Strip */}
-              <View style={styles.tierChipsRow}>
-                {RANKED_TIERS.map((t) => {
-                  const isBossLocked = t.id === 'pace_willi' && !profile?.pace_willi_unlocked;
-                  return (
-                    <View
-                      key={t.id}
-                      style={[
-                        styles.tierMiniPill,
-                        {
-                          backgroundColor: colors.surfaceMuted,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <View style={[styles.tierDot, { backgroundColor: t.accentColor }]} />
-                      <Text style={[styles.tierMiniText, { color: colors.ink }]}>
-                        {t.shortLabel}
-                      </Text>
+            {/* 4-tier slanted bars preview */}
+            <View style={styles.tierPreviewRow}>
+              {RANKED_TIERS.map((tier, idx) => {
+                const isBossLocked = tier.id === 'pace_willi' && !profile?.pace_willi_unlocked;
+                return (
+                  <View key={tier.id} style={styles.tierPreviewCol}>
+                    <View style={styles.tierPreviewBars}>
+                      <TierBars level={(idx + 1) as 1 | 2 | 3 | 4} tone="onAccent" />
                       {isBossLocked ? (
-                        <Ionicons name="lock-closed" size={10} color={colors.inkMuted} />
+                        <Ionicons name="lock-closed" size={11} color={colors.accentFg} />
                       ) : null}
                     </View>
-                  );
-                })}
-              </View>
-
-              {profile ? (
-                <View style={styles.xpBarWrap}>
-                  <View style={styles.rowBetween}>
-                    <Text style={[styles.xpMeta, { color: colors.inkMuted }]}>
-                      {profile.total_xp} XP · {profile.completed_curated_routes_count}/
-                      {profile.total_curated_routes_count} Semarang routes
-                    </Text>
-                    <Text style={[styles.xpMeta, { color: colors.accentSoftInk }]}>
-                      {profile.xp_needed_for_next_level} XP to Lv {profile.current_level + 1}
+                    <Text
+                      numberOfLines={1}
+                      style={[TYPE.labelSmall, { color: colors.accentFg, fontSize: 15 }]}
+                    >
+                      {tier.shortLabel}
                     </Text>
                   </View>
-                  <View style={[styles.xpTrack, { backgroundColor: colors.surfaceMuted }]}>
-                    <View
-                      style={[
-                        styles.xpFill,
-                        {
-                          width: `${Math.min(100, Math.max(4, profile.level_progress_percent))}%`,
-                          backgroundColor: colors.accent,
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
-              ) : null}
+                );
+              })}
+            </View>
 
-              <View style={[styles.modeFooter, { borderTopColor: colors.glassBorder }]}>
-                <Text style={[styles.ctaText, { color: colors.accentSoftInk }]}>
-                  Explore Ranked tiers & routes
+            {/* 28-segment XP progress bar */}
+            <View style={{ gap: 6 }}>
+              <SlantedProgressBar
+                progress={(profile?.level_progress_percent ?? 0) / 100}
+                segments={28}
+                variant="onAccent"
+                height={7}
+              />
+              <View style={styles.rowBetween}>
+                <Text
+                  style={[
+                    TYPE.captionUnit,
+                    { color: colors.accentFg, fontVariant: ['tabular-nums'] },
+                  ]}
+                >
+                  {profile
+                    ? `Level ${profile.current_level} ${profile.athlete_title}, ${profile.completed_curated_routes_count}/${profile.total_curated_routes_count} routes`
+                    : 'Level 1 Rookie, 0/10 routes'}
                 </Text>
-                <Ionicons name="arrow-forward" size={18} color={colors.accentSoftInk} />
+                <Text
+                  style={[
+                    TYPE.captionUnit,
+                    { color: colors.accentFg, fontVariant: ['tabular-nums'] },
+                  ]}
+                >
+                  {profile
+                    ? `${profile.xp_needed_for_next_level} XP to level ${profile.current_level + 1}`
+                    : '150 XP to level 2'}
+                </Text>
               </View>
-            </GlassSurface>
-          </Pressable>
+            </View>
 
-          <Card style={{ gap: 6 }}>
-            <Text style={[styles.tipEyebrow, { color: colors.inkMuted }]}>FAIR PLAY</Text>
-            <Text style={[styles.tipBody, { color: colors.inkMuted }]}>
-              Only live GPS runs and imported GPX tracks count toward Ranked XP. Classic and manual
-              runs always save cleanly to your history and club leaderboards.
+            <Button
+              label="See tiers and routes"
+              arrow
+              variant="onAccent"
+              disabled={isRunActive}
+              onPress={handleOpenRanked}
+            />
+          </AccentHeroCard>
+
+          {/* Fair play footnote */}
+          <View style={{ gap: 4, paddingTop: 2 }}>
+            <Text style={[TYPE.bodyStrong, { color: colors.ink }]}>Fair play</Text>
+            <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
+              Only live GPS runs and imported GPX tracks earn Ranked XP. Classic and manual runs
+              still count in your history and club leaderboards.
             </Text>
-          </Card>
+          </View>
         </ScrollView>
       </SafeAreaView>
     </AppBackdrop>
@@ -216,46 +196,10 @@ export function RunModeSelectScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   scroll: {
-    padding: 16,
-    gap: 14,
-    paddingBottom: 118,
-  },
-  eyebrow: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  heading: {
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  activeBanner: {
-    borderRadius: 22,
-  },
-  activeBannerInner: {
-    padding: 16,
-    gap: 10,
-  },
-  activeStats: {
-    fontSize: 14,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
-  activeModeSub: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  modeCard: {
-    borderRadius: 24,
-  },
-  modeInner: {
-    padding: 18,
-    gap: 14,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    gap: 16,
+    paddingBottom: 120,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -263,80 +207,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  iconBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modeTitle: {
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  modeDesc: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  tierChipsRow: {
+  tierPreviewRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
-  tierMiniPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  tierPreviewCol: {
+    flex: 1,
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
   },
-  tierDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 999,
-  },
-  tierMiniText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  xpBarWrap: {
-    gap: 6,
-  },
-  xpMeta: {
-    fontSize: 11,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  xpTrack: {
-    height: 7,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  xpFill: {
-    height: '100%',
-    borderRadius: 999,
-  },
-  modeFooter: {
+  tierPreviewBars: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    paddingTop: 12,
-  },
-  ctaText: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  tipEyebrow: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  tipBody: {
-    fontSize: 13,
-    lineHeight: 19,
+    gap: 4,
   },
 });

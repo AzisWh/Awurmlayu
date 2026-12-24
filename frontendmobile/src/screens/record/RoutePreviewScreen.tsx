@@ -2,14 +2,14 @@ import React, { useEffect } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
-import { Ionicons } from '@expo/vector-icons';
 import { ApiError } from '../../api/client';
 import { useRankedRouteDetail } from '../../hooks/useRanked';
 import { useRunRecorderStore } from '../../stores/useRunRecorderStore';
 import { useThemeStore } from '../../stores/useThemeStore';
+import { TYPE } from '../../theme/typography';
 import { AppBackdrop } from '../../components/AppBackdrop';
-import { GlassSurface } from '../../components/GlassSurface';
-import { Badge, Button, Card, StateBox } from '../../components/UiPrimitives';
+import { RuleRow } from '../../components/PlayOnPrimitives';
+import { Badge, Button, StateBox } from '../../components/UiPrimitives';
 import { RouteMap } from '../../components/RouteMap';
 import { formatPace } from '../../utils/format';
 import { getTierMeta } from '../../utils/ranked';
@@ -32,13 +32,11 @@ export function RoutePreviewScreen({ route, navigation }: Props) {
     return (
       <AppBackdrop>
         <View style={{ padding: 16 }}>
-          <Card>
-            <StateBox
-              kind="loading"
-              title="Loading route track"
-              description="Fetching road-snapped map coordinates for this Semarang course."
-            />
-          </Card>
+          <StateBox
+            kind="loading"
+            title="Loading route track"
+            description="Fetching road-snapped map coordinates for this Semarang course."
+          />
         </View>
       </AppBackdrop>
     );
@@ -49,19 +47,17 @@ export function RoutePreviewScreen({ route, navigation }: Props) {
     return (
       <AppBackdrop>
         <View style={{ padding: 16 }}>
-          <Card>
-            <StateBox
-              kind="error"
-              title="Could not load route"
-              description={
-                detailQuery.error instanceof ApiError
-                  ? detailQuery.error.firstError()
-                  : detailQuery.error?.message || 'Route not found.'
-              }
-              actionLabel="Retry"
-              onAction={() => void detailQuery.refetch()}
-            />
-          </Card>
+          <StateBox
+            kind="error"
+            title="Could not load route"
+            description={
+              detailQuery.error instanceof ApiError
+                ? detailQuery.error.firstError()
+                : detailQuery.error?.message || 'Route not found.'
+            }
+            actionLabel="Retry"
+            onAction={() => void detailQuery.refetch()}
+          />
         </View>
       </AppBackdrop>
     );
@@ -91,88 +87,96 @@ export function RoutePreviewScreen({ route, navigation }: Props) {
   return (
     <AppBackdrop>
       <ScrollView contentContainerStyle={styles.scroll}>
-        {/* Interactive MapLibre Road-Snapped Track Preview */}
+        {/* Keep our real OpenFreeMap / MapLibre road-snapped map untouched */}
         <View style={styles.mapHero}>
           <RouteMap
             points={[]}
             guidePoints={item.route_points}
             pinLabel={item.start_location_name}
             edgeToEdge
-            bottomPadding={92}
+            bottomPadding={24}
           />
-          <View style={styles.mapOverlay}>
-            <GlassSurface style={styles.overlayPill} contentStyle={styles.overlayContent}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.overlayLabel, { color: colors.inkMuted }]}>DISTANCE</Text>
-                <Text style={[styles.overlayHero, { color: colors.ink }]}>
-                  {item.distance_km.toFixed(2)} km
-                </Text>
-              </View>
-              <View style={[styles.overlayDivider, { backgroundColor: colors.glassBorder }]} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.overlayLabel, { color: colors.inkMuted }]}>ELEV GAIN</Text>
-                <Text style={[styles.overlayHero, { color: tierMeta.accentColor }]}>
-                  +{item.estimated_elevation_meters}m
-                </Text>
-              </View>
-              <View style={[styles.overlayDivider, { backgroundColor: colors.glassBorder }]} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.overlayLabel, { color: colors.inkMuted }]}>BASE XP</Text>
-                <Text style={[styles.overlayHero, { color: colors.accent }]}>
-                  +{item.xp_reward}
-                </Text>
-              </View>
-            </GlassSurface>
-          </View>
         </View>
 
         <View style={styles.body}>
-          <Card style={{ gap: 12 }}>
+          <View style={{ gap: 4 }}>
             <View style={styles.rowBetween}>
-              <Badge label={`${tierMeta.label.toUpperCase()} TIER`} tone={tierMeta.badgeTone} />
+              <Text style={[TYPE.captionStrong, { color: colors.accentText }]}>
+                {tierMeta.label} tier · {item.city}
+              </Text>
               {item.is_completed ? (
-                <Badge label="CLEARED" tone="volt" />
+                <Badge label="Cleared" tone="inverse" />
               ) : item.is_locked ? (
-                <Badge label="LOCKED" tone="danger" />
-              ) : (
-                <Badge label={`+${firstClearBonus} FIRST-CLEAR XP`} tone="accent" />
-              )}
-            </View>
-
-            <Text style={[styles.title, { color: colors.ink }]}>{item.name}</Text>
-            <Text style={[styles.description, { color: colors.inkMuted }]}>
-              {item.description}
-            </Text>
-
-            <View style={[styles.infoList, { borderTopColor: colors.border }]}>
-              <View style={styles.infoRow}>
-                <Ionicons name="location-outline" size={16} color={colors.accentSoftInk} />
-                <Text style={[styles.infoText, { color: colors.ink }]}>
-                  Start: {item.start_location_name}, {item.city}
-                </Text>
-              </View>
-              {item.target_pace_sec_per_km ? (
-                <View style={styles.infoRow}>
-                  <Ionicons name="speedometer-outline" size={16} color={tierMeta.accentColor} />
-                  <Text style={[styles.infoText, { color: colors.ink }]}>
-                    Suggested Boss Pace: {formatPace(item.target_pace_sec_per_km)}
-                  </Text>
-                </View>
+                <Badge label="Locked" tone="danger" />
               ) : null}
-              <View style={styles.infoRow}>
-                <Ionicons name="checkmark-circle-outline" size={16} color={colors.voltSoftInk} />
-                <Text style={[styles.infoText, { color: colors.inkMuted }]}>
-                  Ranked clear requires &gt;= 90% route distance and &gt;= 75% checkpoint match
-                  (within 80m of the dashed guide line).
-                </Text>
-              </View>
             </View>
-          </Card>
+            <Text style={[TYPE.headingScreen, { color: colors.ink }]}>{item.name}</Text>
+            <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
+              Start at {item.start_location_name}
+            </Text>
+          </View>
+
+          {/* 3-Column Editorial Stat Row */}
+          <View style={[styles.statsRow, { borderColor: colors.border }]}>
+            <View style={styles.statCol}>
+              <Text
+                style={[
+                  TYPE.headingSection,
+                  { color: colors.ink, fontVariant: ['tabular-nums'] },
+                ]}
+              >
+                {item.distance_km.toFixed(1)}
+              </Text>
+              <Text style={[TYPE.captionUnit, { color: colors.inkMuted }]}>km</Text>
+            </View>
+            <View style={styles.statCol}>
+              <Text
+                style={[
+                  TYPE.headingSection,
+                  { color: colors.ink, fontVariant: ['tabular-nums'] },
+                ]}
+              >
+                +{item.estimated_elevation_meters}
+              </Text>
+              <Text style={[TYPE.captionUnit, { color: colors.inkMuted }]}>m elev</Text>
+            </View>
+            <View style={styles.statCol}>
+              <Text
+                style={[
+                  TYPE.headingSection,
+                  { color: colors.accentText, fontVariant: ['tabular-nums'] },
+                ]}
+              >
+                +{item.xp_reward}
+              </Text>
+              <Text style={[TYPE.captionUnit, { color: colors.inkMuted }]}>
+                {item.is_completed ? 'base XP' : `base XP, +${firstClearBonus} first`}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={[TYPE.body, { color: colors.inkMuted }]}>{item.description}</Text>
+
+          <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
+            <RuleRow value="90%" description="of route distance covered via live GPS" />
+            <RuleRow
+              value="75%"
+              description="of checkpoints passed within 80 m of the guide line"
+              isLast={!item.target_pace_sec_per_km}
+            />
+            {item.target_pace_sec_per_km ? (
+              <RuleRow
+                value={formatPace(item.target_pace_sec_per_km)}
+                description="suggested boss pace target for this course"
+                isLast
+              />
+            ) : null}
+          </View>
 
           <Button
-            label={item.is_locked ? 'Unlock Pace Willi to run' : 'START THIS ROUTE'}
-            icon={item.is_locked ? 'lock-closed' : 'navigate'}
-            variant={item.is_locked ? 'secondary' : 'primary'}
+            label={item.is_locked ? 'Unlock Pace Willi to run' : 'Start this route'}
+            arrow={!item.is_locked}
+            variant={item.is_locked ? 'quiet' : 'primary'}
             onPress={handleStartRoute}
           />
         </View>
@@ -183,47 +187,16 @@ export function RoutePreviewScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   scroll: {
-    paddingBottom: 118,
+    paddingBottom: 120,
   },
   mapHero: {
-    height: 340,
+    height: 300,
     width: '100%',
     position: 'relative',
   },
-  mapOverlay: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 14,
-  },
-  overlayPill: {
-    borderRadius: 20,
-  },
-  overlayContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-  },
-  overlayDivider: {
-    width: 1,
-    height: 28,
-    marginHorizontal: 10,
-  },
-  overlayLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  overlayHero: {
-    fontSize: 17,
-    fontWeight: '900',
-    marginTop: 2,
-    fontVariant: ['tabular-nums'],
-  },
   body: {
     padding: 16,
-    gap: 14,
+    gap: 16,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -231,29 +204,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  title: {
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  description: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  infoList: {
+  statsRow: {
+    flexDirection: 'row',
     borderTopWidth: 1,
-    paddingTop: 12,
+    borderBottomWidth: 1,
+    paddingVertical: 14,
     gap: 10,
   },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  infoText: {
+  statCol: {
     flex: 1,
-    fontSize: 13,
-    lineHeight: 19,
-    fontWeight: '600',
+    gap: 2,
   },
 });

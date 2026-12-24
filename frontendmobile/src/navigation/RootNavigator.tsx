@@ -11,7 +11,8 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useThemeStore } from '../stores/useThemeStore';
-import { GlassSurface } from '../components/GlassSurface';
+import { RADIUS } from '../theme/tokens';
+import { FONTS, TYPE } from '../theme/typography';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { CommunitiesScreen } from '../screens/communities/CommunitiesScreen';
@@ -39,18 +40,26 @@ const RecordStack = createNativeStackNavigator<RecordStackParamList>();
 const ActivitiesStack = createNativeStackNavigator<ActivitiesStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
 
-function CommunitiesNavigator() {
+function usePlayOnHeaderOptions() {
   const colors = useThemeStore((s) => s.colors);
+  return {
+    headerStyle: { backgroundColor: colors.bg },
+    headerTintColor: colors.ink,
+    headerTitleStyle: {
+      fontFamily: FONTS.displayBlack,
+      fontSize: 25,
+      color: colors.ink,
+    },
+    headerTitleAlign: 'center' as const,
+    headerShadowVisible: false,
+    headerBackButtonDisplayMode: 'minimal' as const,
+  };
+}
+
+function CommunitiesNavigator() {
+  const headerOptions = usePlayOnHeaderOptions();
   return (
-    <CommunitiesStack.Navigator
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.bgGradientTop },
-        headerTintColor: colors.ink,
-        headerTitleStyle: { fontWeight: '800' },
-        headerShadowVisible: false,
-        headerBackButtonDisplayMode: 'minimal',
-      }}
-    >
+    <CommunitiesStack.Navigator screenOptions={headerOptions}>
       <CommunitiesStack.Screen
         name="CommunitiesList"
         component={CommunitiesScreen}
@@ -71,17 +80,9 @@ function CommunitiesNavigator() {
 }
 
 function RecordNavigator() {
-  const colors = useThemeStore((s) => s.colors);
+  const headerOptions = usePlayOnHeaderOptions();
   return (
-    <RecordStack.Navigator
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.bgGradientTop },
-        headerTintColor: colors.ink,
-        headerTitleStyle: { fontWeight: '800' },
-        headerShadowVisible: false,
-        headerBackButtonDisplayMode: 'minimal',
-      }}
-    >
+    <RecordStack.Navigator screenOptions={headerOptions}>
       <RecordStack.Screen
         name="RunModeSelect"
         component={RunModeSelectScreen}
@@ -95,7 +96,7 @@ function RecordNavigator() {
       <RecordStack.Screen
         name="RoutePreview"
         component={RoutePreviewScreen}
-        options={{ title: 'Route track' }}
+        options={{ title: 'Route detail' }}
       />
       <RecordStack.Screen
         name="RecordRun"
@@ -112,17 +113,9 @@ function RecordNavigator() {
 }
 
 function ActivitiesNavigator() {
-  const colors = useThemeStore((s) => s.colors);
+  const headerOptions = usePlayOnHeaderOptions();
   return (
-    <ActivitiesStack.Navigator
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.bgGradientTop },
-        headerTintColor: colors.ink,
-        headerTitleStyle: { fontWeight: '800' },
-        headerShadowVisible: false,
-        headerBackButtonDisplayMode: 'minimal',
-      }}
-    >
+    <ActivitiesStack.Navigator screenOptions={headerOptions}>
       <ActivitiesStack.Screen
         name="ActivitiesList"
         component={ActivitiesScreen}
@@ -142,7 +135,13 @@ function ActivitiesNavigator() {
   );
 }
 
-function FloatingGlassTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+/**
+ * PlayOn Inverted Floating Bottom Nav Bar (Figma PlayOn Components):
+ * - 16px side inset, 64px height, 14px radius, Shadow/Nav
+ * - Inverted fill: #181715 in Light mode, #F4EFE4 in Dark mode
+ * - Active item: solid #FF5A1F tile (10px radius) with dark #181715 ink
+ */
+function InvertedFloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const colors = useThemeStore((s) => s.colors);
   const insets = useSafeAreaInsets();
 
@@ -151,14 +150,17 @@ function FloatingGlassTabBar({ state, descriptors, navigation }: BottomTabBarPro
       pointerEvents="box-none"
       style={[
         styles.tabBarOuter,
-        { paddingBottom: Math.max(insets.bottom, 12) },
+        { paddingBottom: Math.max(insets.bottom, 16) },
       ]}
     >
-      <GlassSurface
-        interactive
-        glassStyle="regular"
-        style={styles.tabBarPill}
-        contentStyle={styles.tabBarRow}
+      <View
+        style={[
+          styles.tabBarShell,
+          {
+            backgroundColor: colors.navBg,
+            shadowColor: '#181715',
+          },
+        ]}
       >
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
@@ -177,8 +179,8 @@ function FloatingGlassTabBar({ state, descriptors, navigation }: BottomTabBarPro
                 : 'people-outline'
               : route.name === 'RecordTab'
                 ? isFocused
-                  ? 'flash'
-                  : 'flash-outline'
+                  ? 'stopwatch'
+                  : 'stopwatch-outline'
                 : route.name === 'ActivitiesTab'
                   ? isFocused
                     ? 'stats-chart'
@@ -199,7 +201,7 @@ function FloatingGlassTabBar({ state, descriptors, navigation }: BottomTabBarPro
             }
           };
 
-          const isRecord = route.name === 'RecordTab';
+          const tint = isFocused ? colors.accentFg : colors.navInactive;
 
           return (
             <Pressable
@@ -210,41 +212,15 @@ function FloatingGlassTabBar({ state, descriptors, navigation }: BottomTabBarPro
               accessibilityLabel={label}
               style={[
                 styles.tabButton,
-                isFocused && {
-                  backgroundColor: isRecord ? colors.accent : colors.accentSoft,
-                },
+                isFocused && { backgroundColor: colors.accent },
               ]}
             >
-              <Ionicons
-                name={iconName}
-                size={20}
-                color={
-                  isFocused
-                    ? isRecord
-                      ? colors.accentFg
-                      : colors.accentSoftInk
-                    : colors.inkMuted
-                }
-              />
-              <Text
-                style={[
-                  styles.tabLabel,
-                  {
-                    color:
-                      isFocused
-                        ? isRecord
-                          ? colors.accentFg
-                          : colors.accentSoftInk
-                        : colors.inkMuted,
-                  },
-                ]}
-              >
-                {label}
-              </Text>
+              <Ionicons name={iconName} size={20} color={tint} />
+              <Text style={[TYPE.captionNav, { color: tint }]}>{label}</Text>
             </Pressable>
           );
         })}
-      </GlassSurface>
+      </View>
     </View>
   );
 }
@@ -252,7 +228,7 @@ function FloatingGlassTabBar({ state, descriptors, navigation }: BottomTabBarPro
 function MainTabs() {
   return (
     <Tabs.Navigator
-      tabBar={(props) => <FloatingGlassTabBar {...props} />}
+      tabBar={(props) => <InvertedFloatingTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen
@@ -333,33 +309,24 @@ const styles = StyleSheet.create({
     right: 16,
     bottom: 0,
   },
-  tabBarPill: {
-    borderRadius: 30,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.28,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  tabBarRow: {
+  tabBarShell: {
+    height: 64,
+    borderRadius: RADIUS.xl,
+    padding: 6,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 6,
     gap: 4,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    elevation: 10,
   },
   tabButton: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: 24,
+    height: 52,
+    borderRadius: RADIUS.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    paddingVertical: 6,
-  },
-  tabLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+    gap: 3,
   },
 });

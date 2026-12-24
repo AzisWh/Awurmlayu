@@ -15,12 +15,19 @@ import { ApiError } from '../../api/client';
 import { useRankedProfile, useRankedRoutes } from '../../hooks/useRanked';
 import { useRunRecorderStore } from '../../stores/useRunRecorderStore';
 import { useThemeStore } from '../../stores/useThemeStore';
+import { RADIUS } from '../../theme/tokens';
+import { TYPE } from '../../theme/typography';
 import { AppBackdrop } from '../../components/AppBackdrop';
-import { GlassSurface } from '../../components/GlassSurface';
-import { Badge, Button, Card, StateBox } from '../../components/UiPrimitives';
+import {
+  AccentHeroCard,
+  RuleRow,
+  SlantedProgressBar,
+  TierBars,
+  UnderlineTabs,
+} from '../../components/PlayOnPrimitives';
+import { Badge, Button, StateBox } from '../../components/UiPrimitives';
 import { RouteSvgPath } from '../../components/RouteSvgPath';
 import type { RankedTier } from '../../types/api';
-import { formatPace } from '../../utils/format';
 import { getTierMeta, RANKED_TIERS } from '../../utils/ranked';
 import type { RecordStackParamList } from '../../navigation/types';
 
@@ -58,7 +65,7 @@ export function RankedScreen({ navigation }: Props) {
       Alert.alert(
         'Pace Willi Locked',
         profile?.pace_willi_unlock_requirement ||
-          'Complete 1 Hard Ranked run or reach Level 5 (1,200 XP) to unlock Pace Willi.',
+          'Finish 1 Hard Ranked run, or reach Level 5 (1,200 XP) to unlock Pace Willi.',
       );
       return;
     }
@@ -84,57 +91,51 @@ export function RankedScreen({ navigation }: Props) {
           />
         }
       >
-        {/* Athlete Level & XP Header */}
-        <GlassSurface style={styles.rankGlass} contentStyle={styles.rankInner}>
-          <View style={styles.rowBetween}>
-            <View style={{ gap: 2 }}>
-              <Text style={[styles.eyebrow, { color: colors.accentSoftInk }]}>
-                ATHLETE RANKING
-              </Text>
-              <Text style={[styles.levelHeadline, { color: colors.ink }]}>
-                {profile
-                  ? `LVL ${profile.current_level} · ${profile.athlete_title}`
-                  : 'Loading rank...'}
-              </Text>
-            </View>
-            <Badge
-              label={`${profile?.total_xp ?? 0} XP`}
-              tone="accent"
-            />
+        {/* Athlete Level Hero Card */}
+        <AccentHeroCard>
+          <View style={{ gap: 2 }}>
+            <Text style={[TYPE.captionStrong, { color: colors.accentFg }]}>
+              {profile ? `Level ${profile.current_level}` : 'Level 1'}
+            </Text>
+            <Text style={[TYPE.headingHero, { color: colors.accentFg }]}>
+              {profile ? profile.athlete_title : 'Rookie'}
+            </Text>
           </View>
 
-          {profile ? (
-            <>
-              <View style={[styles.xpTrack, { backgroundColor: colors.surfaceMuted }]}>
-                <View
-                  style={[
-                    styles.xpFill,
-                    {
-                      width: `${Math.min(100, Math.max(4, profile.level_progress_percent))}%`,
-                      backgroundColor: colors.accent,
-                    },
-                  ]}
-                />
-              </View>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.metaSmall, { color: colors.inkMuted }]}>
-                  {profile.completed_ranked_runs} ranked runs · {profile.badges.length} badges
-                </Text>
-                <Text style={[styles.metaSmall, { color: colors.inkMuted }]}>
-                  {profile.xp_needed_for_next_level} XP to Lv {profile.current_level + 1}
-                </Text>
-              </View>
-            </>
-          ) : null}
-        </GlassSurface>
+          <SlantedProgressBar
+            progress={(profile?.level_progress_percent ?? 0) / 100}
+            segments={28}
+            variant="onAccent"
+            height={7}
+          />
 
-        {/* 4 Difficulty Tier Selector */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tierRow}
-        >
-          {RANKED_TIERS.map((tier) => {
+          <View style={styles.rowBetween}>
+            <Text
+              style={[
+                TYPE.captionUnit,
+                { color: colors.accentFg, fontVariant: ['tabular-nums'] },
+              ]}
+            >
+              {profile
+                ? `${profile.completed_ranked_runs} ranked runs, ${profile.badges.length} badges`
+                : '0 ranked runs, 0 badges'}
+            </Text>
+            <Text
+              style={[
+                TYPE.captionUnit,
+                { color: colors.accentFg, fontVariant: ['tabular-nums'] },
+              ]}
+            >
+              {profile
+                ? `${profile.xp_needed_for_next_level} XP to level ${profile.current_level + 1}`
+                : '150 XP to level 2'}
+            </Text>
+          </View>
+        </AccentHeroCard>
+
+        {/* 4-Column Tier Tab Grid */}
+        <View style={styles.tierGrid}>
+          {RANKED_TIERS.map((tier, idx) => {
             const active = selectedTier === tier.id;
             const locked = tier.id === 'pace_willi' && !profile?.pace_willi_unlocked;
             return (
@@ -144,125 +145,123 @@ export function RankedScreen({ navigation }: Props) {
                   void Haptics.selectionAsync();
                   setSelectedTier(tier.id);
                 }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
                 style={[
-                  styles.tierPill,
+                  styles.tierTab,
                   {
-                    backgroundColor: active ? tier.accentColor : colors.surface,
-                    borderColor: active ? tier.accentColor : colors.border,
+                    backgroundColor: active ? colors.inverseBg : colors.surface,
+                    borderColor: active ? colors.inverseBg : colors.border,
                   },
                 ]}
               >
-                <Ionicons
-                  name={locked ? 'lock-closed' : tier.icon}
-                  size={15}
-                  color={active ? '#FFFFFF' : colors.ink}
-                />
+                <View style={styles.tierTabTop}>
+                  <TierBars
+                    level={(idx + 1) as 1 | 2 | 3 | 4}
+                    tone={active ? 'onInverse' : 'default'}
+                  />
+                  {locked ? (
+                    <Ionicons
+                      name="lock-closed"
+                      size={11}
+                      color={active ? colors.onInverseText : colors.inkMuted}
+                    />
+                  ) : null}
+                </View>
                 <Text
+                  numberOfLines={1}
                   style={[
-                    styles.tierPillLabel,
-                    { color: active ? '#FFFFFF' : colors.ink },
+                    TYPE.labelSmall,
+                    {
+                      color: active ? colors.onInverseText : colors.ink,
+                      fontSize: 15,
+                    },
                   ]}
                 >
-                  {tier.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        {/* Tier Info Banner */}
-        <Card style={{ gap: 8 }}>
-          <View style={styles.rowBetween}>
-            <Text style={[styles.tierTitle, { color: colors.ink }]}>
-              {tierMeta.label} Tier
-            </Text>
-            <Badge
-              label={isTierLocked ? 'LOCKED BOSS' : `UP TO +${tierMeta.curatedBaseXp} BASE XP`}
-              tone={isTierLocked ? 'danger' : tierMeta.badgeTone}
-            />
-          </View>
-          <Text style={[styles.tierTagline, { color: colors.inkMuted }]}>
-            {tierMeta.tagline}
-          </Text>
-          {isTierLocked ? (
-            <View style={[styles.lockBox, { backgroundColor: colors.dangerSoft }]}>
-              <Ionicons name="lock-closed" size={16} color={colors.danger} />
-              <Text style={[styles.lockText, { color: colors.danger }]}>
-                {profile?.pace_willi_unlock_requirement ||
-                  'Complete 1 Hard Ranked run or reach Level 5 (1,200 XP) to unlock Pace Willi.'}
-              </Text>
-            </View>
-          ) : null}
-        </Card>
-
-        {/* Play Style Switch: Curated Routes vs Own Route (KM) */}
-        <View style={styles.playSwitchRow}>
-          {(
-            [
-              { id: 'curated', label: 'Semarang Routes', icon: 'map-outline' },
-              { id: 'own', label: 'Own Route (KM)', icon: 'locate-outline' },
-            ] as const
-          ).map((opt) => {
-            const active = playStyle === opt.id;
-            return (
-              <Pressable
-                key={opt.id}
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  setPlayStyle(opt.id);
-                }}
-                style={[
-                  styles.playSwitchBtn,
-                  {
-                    backgroundColor: active ? colors.accent : colors.surface,
-                    borderColor: active ? colors.accent : colors.border,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name={opt.icon}
-                  size={16}
-                  color={active ? colors.accentFg : colors.inkMuted}
-                />
-                <Text
-                  style={[
-                    styles.playSwitchText,
-                    { color: active ? colors.accentFg : colors.ink },
-                  ]}
-                >
-                  {opt.label}
+                  {tier.shortLabel}
                 </Text>
               </Pressable>
             );
           })}
         </View>
 
-        {/* Content: Curated Routes List OR Own Route Challenge Card */}
+        {/* Tier Summary Header */}
+        <View style={styles.tierSummaryRow}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[TYPE.headingSection, { color: colors.ink }]}>
+              {tierMeta.label} tier
+            </Text>
+            <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
+              {tierMeta.tagline}
+            </Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text
+              style={[
+                TYPE.headingItem,
+                { color: colors.ink, fontVariant: ['tabular-nums'] },
+              ]}
+            >
+              +{tierMeta.curatedBaseXp}
+            </Text>
+            <Text style={[TYPE.captionUnit, { color: colors.inkMuted }]}>max base XP</Text>
+          </View>
+        </View>
+
+        {isTierLocked ? (
+          <View
+            style={[
+              styles.lockBanner,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Ionicons name="lock-closed" size={16} color={colors.accentText} />
+            <Text style={[TYPE.bodySmall, { color: colors.ink, flex: 1 }]}>
+              {profile?.pace_willi_unlock_requirement ||
+                'Complete 1 Hard Ranked run or reach Level 5 (1,200 XP) to unlock Pace Willi.'}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Underline Sub-Tabs: Semarang routes | Own route (km) */}
+        <UnderlineTabs
+          tabs={[
+            { key: 'curated', label: 'Semarang routes' },
+            { key: 'own', label: 'Own route (km)' },
+          ]}
+          activeKey={playStyle}
+          onSelect={setPlayStyle}
+        />
+
+        {/* Content */}
         {playStyle === 'curated' ? (
           routesQuery.isLoading ? (
-            <Card>
-              <StateBox
-                kind="loading"
-                title="Loading Semarang tracks"
-                description="Fetching curated road-snapped routes and your completion status."
-              />
-            </Card>
+            <StateBox
+              kind="loading"
+              title="Loading Semarang routes"
+              description="Fetching curated road-snapped tracks and your completion status."
+            />
           ) : routesQuery.error ? (
-            <Card>
-              <StateBox
-                kind="error"
-                title="Could not load routes"
-                description={
-                  routesQuery.error instanceof ApiError
-                    ? routesQuery.error.firstError()
-                    : routesQuery.error.message || 'Check your backend server connection.'
-                }
-                actionLabel="Retry"
-                onAction={() => void routesQuery.refetch()}
-              />
-            </Card>
+            <StateBox
+              kind="error"
+              title="Could not load routes"
+              description={
+                routesQuery.error instanceof ApiError
+                  ? routesQuery.error.firstError()
+                  : routesQuery.error.message || 'Check your backend server connection.'
+              }
+              actionLabel="Retry"
+              onAction={() => void routesQuery.refetch()}
+            />
           ) : (
             <View style={{ gap: 12 }}>
+              <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
+                <Text style={{ color: colors.accentText, fontFamily: TYPE.captionStrong.fontFamily }}>
+                  +50% XP
+                </Text>{' '}
+                the first time you clear a route
+              </Text>
+
               {tierRoutes.map((route) => (
                 <Pressable
                   key={route.id}
@@ -273,140 +272,130 @@ export function RankedScreen({ navigation }: Props) {
                       routeName: route.name,
                     });
                   }}
-                  style={({ pressed }) => ({ opacity: pressed ? 0.88 : 1 })}
+                  style={({ pressed }) => [
+                    styles.routeCard,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.86 : 1,
+                    },
+                  ]}
                 >
-                  <Card style={styles.routeCard}>
-                    <View style={styles.routeTop}>
-                      {/* Lightweight SVG Route Silhouette */}
-                      <View
+                  <View style={styles.svgSlot}>
+                    <RouteSvgPath
+                      points={route.thumbnail_points}
+                      width={74}
+                      height={74}
+                      strokeColor={colors.ink}
+                      strokeWidth={2.8}
+                      padding={8}
+                      showEndpoints
+                      startDotColor={colors.accent}
+                      endDotColor={colors.accent}
+                    />
+                  </View>
+
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <View style={{ gap: 2 }}>
+                      <View style={styles.rowBetween}>
+                        <Text
+                          numberOfLines={2}
+                          style={[TYPE.headingItem, { color: colors.ink, flex: 1 }]}
+                        >
+                          {route.name}
+                        </Text>
+                        {route.is_completed ? (
+                          <Badge label="Cleared" tone="inverse" />
+                        ) : route.is_locked ? (
+                          <Ionicons name="lock-closed" size={14} color={colors.inkMuted} />
+                        ) : null}
+                      </View>
+                      <Text numberOfLines={1} style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
+                        {route.start_location_name}
+                      </Text>
+                    </View>
+
+                    <View style={styles.routeBottomRow}>
+                      <View style={styles.routeStatsInline}>
+                        <Text
+                          style={[
+                            TYPE.labelRow,
+                            { color: colors.ink, fontVariant: ['tabular-nums'] },
+                          ]}
+                        >
+                          {route.distance_km.toFixed(1)}{' '}
+                          <Text style={[TYPE.captionUnit, { color: colors.inkMuted }]}>km</Text>
+                        </Text>
+                        <Text
+                          style={[
+                            TYPE.labelRow,
+                            { color: colors.ink, fontVariant: ['tabular-nums'] },
+                          ]}
+                        >
+                          +{route.estimated_elevation_meters}{' '}
+                          <Text style={[TYPE.captionUnit, { color: colors.inkMuted }]}>m elev</Text>
+                        </Text>
+                      </View>
+
+                      <Text
                         style={[
-                          styles.svgBox,
-                          {
-                            backgroundColor: colors.surfaceMuted,
-                            borderColor: colors.border,
-                          },
+                          TYPE.labelRow,
+                          { color: colors.accentText, fontVariant: ['tabular-nums'] },
                         ]}
                       >
-                        <RouteSvgPath
-                          points={route.thumbnail_points}
-                          width={86}
-                          height={86}
-                          strokeColor={tierMeta.accentColor}
-                          strokeWidth={3}
-                          padding={10}
-                          showEndpoints
-                        />
-                      </View>
-
-                      <View style={{ flex: 1, gap: 6 }}>
-                        <View style={styles.rowBetween}>
-                          <Text
-                            numberOfLines={2}
-                            style={[styles.routeName, { color: colors.ink, flex: 1 }]}
-                          >
-                            {route.name}
-                          </Text>
-                          {route.is_completed ? (
-                            <Badge label="CLEARED" tone="volt" />
-                          ) : route.is_locked ? (
-                            <Badge label="LOCKED" tone="danger" />
-                          ) : (
-                            <Badge label={`+${route.xp_reward} XP`} tone={tierMeta.badgeTone} />
-                          )}
-                        </View>
-
-                        <View style={styles.locRow}>
-                          <Ionicons name="location-outline" size={13} color={colors.inkMuted} />
-                          <Text
-                            numberOfLines={1}
-                            style={[styles.locText, { color: colors.inkMuted }]}
-                          >
-                            {route.start_location_name}
-                          </Text>
-                        </View>
-
-                        <View style={styles.routeMetricsRow}>
-                          <Text style={[styles.routeMetric, { color: colors.ink }]}>
-                            {route.distance_km.toFixed(1)} km
-                          </Text>
-                          <Text style={[styles.metricSep, { color: colors.inkMuted }]}>·</Text>
-                          <Text style={[styles.routeMetric, { color: colors.ink }]}>
-                            +{route.estimated_elevation_meters}m elev
-                          </Text>
-                          {route.target_pace_sec_per_km ? (
-                            <>
-                              <Text style={[styles.metricSep, { color: colors.inkMuted }]}>·</Text>
-                              <Text style={[styles.routeMetric, { color: tierMeta.accentColor }]}>
-                                {formatPace(route.target_pace_sec_per_km)}
-                              </Text>
-                            </>
-                          ) : null}
-                        </View>
-                      </View>
-                    </View>
-
-                    <View style={[styles.routeFooter, { borderTopColor: colors.border }]}>
-                      <Text style={[styles.routeHint, { color: colors.inkMuted }]}>
-                        {route.is_completed
-                          ? 'Tap to view map track & replay'
-                          : 'First clear awards +50% bonus XP'}
+                        +{route.xp_reward}{' '}
+                        <Text style={[TYPE.captionUnit, { color: colors.accentText }]}>XP</Text>
                       </Text>
-                      <Ionicons name="chevron-forward" size={16} color={colors.inkMuted} />
                     </View>
-                  </Card>
+                  </View>
                 </Pressable>
               ))}
             </View>
           )
         ) : (
-          <GlassSurface style={styles.ownCard} contentStyle={styles.ownInner}>
+          <View style={{ gap: 14 }}>
             <View style={styles.rowBetween}>
-              <Text style={[styles.ownHeading, { color: colors.ink }]}>
-                Run Anywhere ({tierMeta.label})
+              <Text style={[TYPE.headingSection, { color: colors.ink }]}>Run anywhere</Text>
+              <Text style={[TYPE.captionStrong, { color: colors.accentText }]}>
+                +{tierMeta.ownBaseXp} base XP
               </Text>
-              <Badge
-                label={`+${tierMeta.ownBaseXp} BASE XP`}
-                tone={tierMeta.badgeTone}
-              />
             </View>
 
-            <Text style={[styles.ownDesc, { color: colors.inkMuted }]}>
+            <Text style={[TYPE.body, { color: colors.inkMuted }]}>
               Not near Semarang? Record your own neighborhood GPS route and clear the{' '}
-              {tierMeta.label} target to earn full Ranked XP and badges.
+              {tierMeta.label} target for full Ranked XP and badges.
             </Text>
 
-            <View style={[styles.ruleBox, { backgroundColor: colors.surfaceMuted }]}>
-              <View style={styles.ruleRow}>
-                <Ionicons name="flag-outline" size={16} color={tierMeta.accentColor} />
-                <Text style={[styles.ruleText, { color: colors.ink }]}>
-                  Target: {tierMeta.ownRouteRequirement}
-                </Text>
-              </View>
-              <View style={styles.ruleRow}>
-                <Ionicons name="sparkles-outline" size={16} color={colors.accentSoftInk} />
-                <Text style={[styles.ruleText, { color: colors.inkMuted }]}>
-                  Bonus XP: +10 XP per km and +1 XP per 5m elevation gain (cap +300 XP).
-                </Text>
-              </View>
-              <View style={styles.ruleRow}>
-                <Ionicons name="shield-checkmark-outline" size={16} color={colors.voltSoftInk} />
-                <Text style={[styles.ruleText, { color: colors.inkMuted }]}>
-                  GPS only. Runs below target still save safely to your history.
-                </Text>
-              </View>
+            <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
+              <RuleRow
+                value={`${tierMeta.ownRouteTargetKm.toFixed(1)} km`}
+                description="minimum distance recorded via GPS"
+              />
+              {selectedTier === 'pace_willi' ? (
+                <RuleRow
+                  value="Boss gate"
+                  description="Average pace <= 5:15/km, OR >= 300m elevation gain, OR >= 21.1 km"
+                />
+              ) : null}
+              <RuleRow value="+10 XP" description="for every kilometer covered" />
+              <RuleRow
+                value="+1 XP"
+                description="for every 5 m climbed (capped at +300 XP)"
+                isLast
+              />
             </View>
 
             <Button
               label={
                 isTierLocked
                   ? 'Unlock Pace Willi first'
-                  : `Start ${tierMeta.label} Own Route (>= ${tierMeta.ownRouteTargetKm} km)`
+                  : `Start run, ${tierMeta.ownRouteTargetKm} km minimum`
               }
-              icon={isTierLocked ? 'lock-closed' : 'play'}
-              variant={isTierLocked ? 'secondary' : 'primary'}
+              arrow={!isTierLocked}
+              variant={isTierLocked ? 'quiet' : 'primary'}
               onPress={handleStartOwnRoute}
             />
-          </GlassSurface>
+          </View>
         )}
       </ScrollView>
     </AppBackdrop>
@@ -416,25 +405,8 @@ export function RankedScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   scroll: {
     padding: 16,
-    gap: 14,
-    paddingBottom: 118,
-  },
-  rankGlass: {
-    borderRadius: 22,
-  },
-  rankInner: {
-    padding: 16,
-    gap: 10,
-  },
-  eyebrow: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  levelHeadline: {
-    fontSize: 21,
-    fontWeight: '900',
-    letterSpacing: -0.3,
+    gap: 16,
+    paddingBottom: 120,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -442,163 +414,62 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  xpTrack: {
-    height: 8,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  xpFill: {
-    height: '100%',
-    borderRadius: 999,
-  },
-  metaSmall: {
-    fontSize: 12,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  tierRow: {
-    gap: 8,
-    paddingVertical: 2,
-  },
-  tierPill: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  tierPillLabel: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  tierTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  tierTagline: {
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  lockBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
-  },
-  lockText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    lineHeight: 17,
-  },
-  playSwitchRow: {
+  tierGrid: {
     flexDirection: 'row',
     gap: 8,
   },
-  playSwitchBtn: {
+  tierTab: {
     flex: 1,
-    minHeight: 44,
-    borderRadius: 14,
+    minHeight: 62,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  playSwitchText: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  routeCard: {
-    gap: 12,
-  },
-  routeTop: {
-    flexDirection: 'row',
-    gap: 12,
-    alignItems: 'center',
-  },
-  svgBox: {
-    width: 88,
-    height: 88,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  routeName: {
-    fontSize: 16,
-    fontWeight: '800',
-    lineHeight: 20,
-  },
-  locRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  locText: {
-    fontSize: 12,
-    fontWeight: '600',
-    flex: 1,
-  },
-  routeMetricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    padding: 10,
+    justifyContent: 'space-between',
     gap: 6,
-    flexWrap: 'wrap',
   },
-  routeMetric: {
-    fontSize: 13,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
-  metricSep: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  routeFooter: {
+  tierTabTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderTopWidth: 1,
-    paddingTop: 10,
   },
-  routeHint: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  ownCard: {
-    borderRadius: 24,
-  },
-  ownInner: {
-    padding: 18,
-    gap: 14,
-  },
-  ownHeading: {
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  ownDesc: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  ruleBox: {
-    borderRadius: 16,
-    padding: 14,
-    gap: 10,
-  },
-  ruleRow: {
+  tierSummaryRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  ruleText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '600',
+  lockBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  routeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  svgSlot: {
+    width: 76,
+    height: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  routeBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 2,
+  },
+  routeStatsInline: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 14,
   },
 });

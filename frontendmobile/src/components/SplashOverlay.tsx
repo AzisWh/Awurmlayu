@@ -3,24 +3,26 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../stores/useThemeStore';
-import { AppBackdrop } from './AppBackdrop';
+import { RADIUS } from '../theme/tokens';
+import { FONTS, TYPE } from '../theme/typography';
+import { SlantedProgressBar, TrackArcsSvg } from './PlayOnPrimitives';
 
 interface SplashOverlayProps {
   ready: boolean;
+  fontsReady?: boolean;
 }
 
 const MIN_DISPLAY_MS = 1050;
 
-export function SplashOverlay({ ready }: SplashOverlayProps) {
+export function SplashOverlay({ ready, fontsReady = false }: SplashOverlayProps) {
   const colors = useThemeStore((s) => s.colors);
   const [visible, setVisible] = useState(true);
   const [minElapsed, setMinElapsed] = useState(false);
+  const [progress, setProgress] = useState(0.18);
 
   const containerOpacity = useRef(new Animated.Value(1)).current;
-  const logoScale = useRef(new Animated.Value(0.86)).current;
-  const logoOpacity = useRef(new Animated.Value(0)).current;
-  const textTranslateY = useRef(new Animated.Value(14)).current;
-  const barProgress = useRef(new Animated.Value(0)).current;
+  const contentTranslateY = useRef(new Animated.Value(14)).current;
+  const contentOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     void SplashScreen.hideAsync().catch(() => {
@@ -28,41 +30,39 @@ export function SplashOverlay({ ready }: SplashOverlayProps) {
     });
 
     Animated.parallel([
-      Animated.spring(logoScale, {
+      Animated.timing(contentOpacity, {
         toValue: 1,
-        friction: 7,
-        tension: 65,
-        useNativeDriver: true,
-      }),
-      Animated.timing(logoOpacity, {
-        toValue: 1,
-        duration: 360,
+        duration: 340,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.timing(textTranslateY, {
+      Animated.timing(contentTranslateY, {
         toValue: 0,
-        duration: 420,
+        duration: 380,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(barProgress, {
-        toValue: 1,
-        duration: MIN_DISPLAY_MS,
-        easing: Easing.inOut(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start();
 
-    const timer = setTimeout(() => setMinElapsed(true), MIN_DISPLAY_MS);
-    return () => clearTimeout(timer);
-  }, [logoScale, logoOpacity, textTranslateY, barProgress]);
+    const step1 = setTimeout(() => setProgress(0.55), 300);
+    const step2 = setTimeout(() => setProgress(0.86), 650);
+    const step3 = setTimeout(() => {
+      setProgress(1);
+      setMinElapsed(true);
+    }, MIN_DISPLAY_MS);
+
+    return () => {
+      clearTimeout(step1);
+      clearTimeout(step2);
+      clearTimeout(step3);
+    };
+  }, [contentOpacity, contentTranslateY]);
 
   useEffect(() => {
     if (!ready || !minElapsed) return;
     Animated.timing(containerOpacity, {
       toValue: 0,
-      duration: 280,
+      duration: 240,
       easing: Easing.out(Easing.quad),
       useNativeDriver: true,
     }).start(({ finished }) => {
@@ -73,66 +73,61 @@ export function SplashOverlay({ ready }: SplashOverlayProps) {
   if (!visible) return null;
 
   return (
-    <Animated.View style={[styles.overlay, { opacity: containerOpacity }]}>
-      <AppBackdrop>
-        <View style={styles.center}>
-          <Animated.View
-            style={[
-              styles.emblemWrap,
-              {
-                opacity: logoOpacity,
-                transform: [{ scale: logoScale }],
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.outerRing,
-                { borderColor: colors.glassBorder, backgroundColor: colors.surfaceMuted },
-              ]}
-            >
-              <View style={[styles.logoTile, { backgroundColor: colors.accent }]}>
-                <Ionicons name="flash" size={40} color={colors.accentFg} />
-              </View>
-            </View>
-          </Animated.View>
+    <Animated.View
+      style={[
+        styles.overlay,
+        {
+          backgroundColor: colors.splashBg,
+          opacity: containerOpacity,
+        },
+      ]}
+    >
+      <TrackArcsSvg color={colors.splashLine} size={240} position="topRight" />
+      <TrackArcsSvg color={colors.splashLine} size={220} position="bottomRight" />
 
-          <Animated.View
-            style={[
-              styles.wordmarkBlock,
-              {
-                opacity: logoOpacity,
-                transform: [{ translateY: textTranslateY }],
-              },
-            ]}
-          >
-            <View style={styles.titleRow}>
-              <Text style={[styles.brand, { color: colors.ink }]}>PLAYON</Text>
-              <View style={[styles.devPill, { backgroundColor: colors.voltSoft }]}>
-                <Text style={[styles.devPillText, { color: colors.voltSoftInk }]}>DEV</Text>
-              </View>
-            </View>
-            <Text style={[styles.tagline, { color: colors.inkMuted }]}>
-              TRACK EVERY STRIDE · RUN WITH YOUR CLUB
-            </Text>
-          </Animated.View>
+      <Animated.View
+        style={[
+          styles.center,
+          {
+            opacity: contentOpacity,
+            transform: [{ translateY: contentTranslateY }],
+          },
+        ]}
+      >
+        <View style={[styles.iconBadge, { backgroundColor: colors.splashIconBg }]}>
+          <Ionicons name="flash" size={30} color={colors.splashIcon} />
         </View>
 
-        <View style={styles.bottomWrap}>
-          <View style={[styles.progressTrack, { backgroundColor: colors.surfaceMuted }]}>
-            <Animated.View
-              style={[
-                styles.progressFill,
-                {
-                  backgroundColor: colors.accent,
-                  transform: [{ scaleX: barProgress }],
-                },
-              ]}
-            />
-          </View>
-          <Text style={[styles.footerMeta, { color: colors.inkMuted }]}>playon-app dev</Text>
-        </View>
-      </AppBackdrop>
+        <Text
+          style={[
+            fontsReady ? TYPE.displayWordmark : styles.fallbackWordmark,
+            { color: colors.splashWordmark },
+          ]}
+        >
+          PLAYON
+        </Text>
+
+        <Text
+          style={[
+            fontsReady ? TYPE.bodyLarge : styles.fallbackTagline,
+            { color: colors.splashText },
+          ]}
+        >
+          Track every stride. Run with your club.
+        </Text>
+      </Animated.View>
+
+      <View style={styles.bottomWrap}>
+        <SlantedProgressBar progress={progress} segments={28} variant="splash" height={8} />
+        <Text
+          style={[
+            fontsReady ? TYPE.captionStrong : styles.fallbackMeta,
+            { color: colors.splashText, opacity: 0.78 },
+          ]}
+        >
+          playon-app dev
+        </Text>
+      </View>
     </Animated.View>
   );
 }
@@ -145,87 +140,38 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     zIndex: 999,
+    overflow: 'hidden',
   },
   center: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 28,
-    gap: 24,
+    paddingHorizontal: 24,
+    gap: 14,
   },
-  emblemWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  outerRing: {
-    width: 112,
-    height: 112,
-    borderRadius: 34,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#FF5A1F',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.32,
-    shadowRadius: 24,
-    elevation: 10,
-  },
-  logoTile: {
-    width: 84,
-    height: 84,
-    borderRadius: 24,
+  iconBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: RADIUS.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  wordmarkBlock: {
-    alignItems: 'center',
-    gap: 8,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  brand: {
-    fontSize: 34,
+  fallbackWordmark: {
+    fontSize: 64,
     fontWeight: '900',
-    letterSpacing: 3,
+    fontStyle: 'italic',
+    letterSpacing: -1,
   },
-  devPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
+  fallbackTagline: {
+    fontSize: 15,
+    fontWeight: '500',
   },
-  devPillText: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-  tagline: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.3,
-    textAlign: 'center',
+  fallbackMeta: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   bottomWrap: {
+    paddingHorizontal: 24,
     paddingBottom: 56,
-    alignItems: 'center',
-    gap: 10,
-  },
-  progressTrack: {
-    width: 150,
-    height: 4,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 999,
-  },
-  footerMeta: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.4,
+    gap: 12,
   },
 });

@@ -19,9 +19,14 @@ import {
 } from '../../hooks/useCommunities';
 import type { LeaderboardPeriod } from '../../services/communityService';
 import { useThemeStore } from '../../stores/useThemeStore';
+import { TYPE } from '../../theme/typography';
 import { AppBackdrop } from '../../components/AppBackdrop';
-import { GlassSurface } from '../../components/GlassSurface';
-import { Badge, Card, StateBox } from '../../components/UiPrimitives';
+import {
+  AccentHeroCard,
+  SharpChip,
+  UnderlineTabs,
+} from '../../components/PlayOnPrimitives';
+import { Badge, StateBox } from '../../components/UiPrimitives';
 import {
   formatDateTime,
   formatDurationLabel,
@@ -86,40 +91,16 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
 
   return (
     <AppBackdrop>
-      <View style={styles.segmentWrap}>
-        <GlassSurface style={styles.segmentShell} contentStyle={styles.segmentRow}>
-          {(
-            [
-              { key: 'schedules', label: 'Schedules' },
-              { key: 'events', label: 'Events' },
-              { key: 'leaderboard', label: 'Leaderboard' },
-            ] as { key: TabKey; label: string }[]
-          ).map((tab) => {
-            const active = activeTab === tab.key;
-            return (
-              <Pressable
-                key={tab.key}
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  setActiveTab(tab.key);
-                }}
-                style={[
-                  styles.segmentBtn,
-                  active && { backgroundColor: colors.accent },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    { color: active ? colors.accentFg : colors.inkMuted },
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </GlassSurface>
+      <View style={styles.tabsWrap}>
+        <UnderlineTabs
+          tabs={[
+            { key: 'schedules', label: 'Schedules' },
+            { key: 'events', label: 'Events' },
+            { key: 'leaderboard', label: 'Leaderboard' },
+          ]}
+          activeKey={activeTab}
+          onSelect={setActiveTab}
+        />
       </View>
 
       <ScrollView
@@ -133,133 +114,140 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
         }
       >
         {isLoading ? (
-          <Card>
-            <StateBox
-              kind="loading"
-              title="Loading club hub"
-              description="Fetching upcoming runs, published events, and leaderboard."
-            />
-          </Card>
+          <StateBox
+            kind="loading"
+            title="Loading club hub"
+            description="Fetching upcoming runs, published events, and leaderboard."
+          />
         ) : activeError ? (
-          <Card>
-            <StateBox
-              kind="error"
-              title="Could not load community"
-              description={
-                activeError instanceof ApiError
-                  ? activeError.firstError()
-                  : activeError.message || 'Could not load community data.'
-              }
-              actionLabel="Retry"
-              onAction={refreshActive}
-            />
-          </Card>
+          <StateBox
+            kind="error"
+            title="Could not load club"
+            description={
+              activeError instanceof ApiError
+                ? activeError.firstError()
+                : activeError.message || 'Could not load community data.'
+            }
+            actionLabel="Retry"
+            onAction={refreshActive}
+          />
         ) : activeTab === 'schedules' ? (
           <>
-            <Text style={[styles.sectionTitle, { color: colors.inkMuted }]}>
-              UPCOMING GROUP RUNS
-            </Text>
             {schedules.length === 0 ? (
-              <Card>
-                <StateBox
-                  kind="empty"
-                  title="No upcoming schedules"
-                  description="Check back when your community Owner or Admin posts the next run."
-                />
-              </Card>
+              <StateBox
+                kind="empty"
+                title="No group runs yet"
+                description="Check back when your club Owner or Admin posts the next one."
+                showWatermark
+              />
             ) : (
-              schedules.map((s) => (
-                <Card key={s.id} style={{ gap: 8 }}>
-                  <View style={styles.rowBetween}>
-                    <Text style={[styles.itemTitle, { color: colors.ink, flex: 1 }]}>
-                      {s.title}
-                    </Text>
-                    <Badge
-                      label={formatEnumLabel(s.status)}
-                      tone={s.status === 'scheduled' ? 'volt' : 'neutral'}
-                    />
-                  </View>
-                  <Text style={[styles.metaLine, { color: colors.inkMuted }]}>
-                    {formatDateTime(s.starts_at, s.timezone)} ({s.timezone})
-                  </Text>
-                  <View style={styles.chipRow}>
-                    {s.location ? (
-                      <Text style={[styles.chipText, { color: colors.inkMuted }]}>
-                        <Ionicons name="location-outline" size={13} color={colors.inkMuted} />{' '}
-                        {s.location}
+              <View>
+                {schedules.map((s) => (
+                  <View
+                    key={s.id}
+                    style={[styles.flatRow, { borderBottomColor: colors.border }]}
+                  >
+                    <View style={styles.rowBetween}>
+                      <Text style={[TYPE.headingItem, { color: colors.ink, flex: 1 }]}>
+                        {s.title}
                       </Text>
-                    ) : null}
-                    {s.distance_km ? (
-                      <Badge label={`${s.distance_km} KM`} tone="accent" />
-                    ) : null}
-                    {s.difficulty ? <Badge label={formatEnumLabel(s.difficulty)} /> : null}
+                      <Badge
+                        label={formatEnumLabel(s.status)}
+                        tone={s.status === 'scheduled' ? 'accent' : 'neutral'}
+                      />
+                    </View>
+                    <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
+                      {formatDateTime(s.starts_at, s.timezone)}
+                    </Text>
+                    <View style={styles.metaStrip}>
+                      {s.location ? (
+                        <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
+                          {s.location}
+                        </Text>
+                      ) : null}
+                      {s.distance_km ? (
+                        <Text style={[TYPE.labelSmall, { color: colors.accentText }]}>
+                          {s.distance_km} km
+                        </Text>
+                      ) : null}
+                      {s.difficulty ? (
+                        <Badge label={formatEnumLabel(s.difficulty)} />
+                      ) : null}
+                    </View>
                   </View>
-                </Card>
-              ))
+                ))}
+              </View>
             )}
 
             {recurring.length > 0 ? (
-              <>
-                <Text style={[styles.sectionTitle, { color: colors.inkMuted, marginTop: 8 }]}>
-                  RECURRING WEEKLY RULES
+              <View style={{ marginTop: 12 }}>
+                <Text style={[TYPE.headingSection, { color: colors.ink, marginBottom: 4 }]}>
+                  Recurring rules
                 </Text>
                 {recurring.map((r) => (
-                  <Card key={r.id} style={{ gap: 6 }}>
-                    <Text style={[styles.itemTitle, { color: colors.ink }]}>{r.title}</Text>
-                    <Text style={[styles.metaLine, { color: colors.accentSoftInk }]}>
+                  <View
+                    key={r.id}
+                    style={[styles.flatRow, { borderBottomColor: colors.border }]}
+                  >
+                    <Text style={[TYPE.headingItem, { color: colors.ink }]}>{r.title}</Text>
+                    <Text style={[TYPE.captionStrong, { color: colors.accentText }]}>
                       {formatRecurrence(r.frequency, r.weekdays, r.day_of_month)} at {r.start_time}
                     </Text>
                     {r.location ? (
-                      <Text style={[styles.metaLine, { color: colors.inkMuted }]}>{r.location}</Text>
+                      <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
+                        {r.location}
+                      </Text>
                     ) : null}
-                  </Card>
+                  </View>
                 ))}
-              </>
+              </View>
             ) : null}
           </>
         ) : activeTab === 'events' ? (
           events.length === 0 ? (
-            <Card>
-              <StateBox
-                kind="empty"
-                title="No published events"
-                description="Published race events and community fun runs will appear here for RSVP."
-              />
-            </Card>
+            <StateBox
+              kind="empty"
+              title="No events yet"
+              description="Published race events and community fun runs will appear here for RSVP."
+              showWatermark
+            />
           ) : (
-            events.map((ev) => (
-              <Pressable
-                key={ev.id}
-                onPress={() =>
-                  navigation.navigate('EventDetail', {
-                    communityId,
-                    eventId: ev.id,
-                    eventTitle: ev.title,
-                  })
-                }
-                style={({ pressed }) => ({ opacity: pressed ? 0.86 : 1 })}
-              >
-                <Card style={{ gap: 8 }}>
+            <View>
+              {events.map((ev) => (
+                <Pressable
+                  key={ev.id}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    navigation.navigate('EventDetail', {
+                      communityId,
+                      eventId: ev.id,
+                      eventTitle: ev.title,
+                    });
+                  }}
+                  style={({ pressed }) => [
+                    styles.flatRow,
+                    { borderBottomColor: colors.border, opacity: pressed ? 0.78 : 1 },
+                  ]}
+                >
                   <View style={styles.rowBetween}>
-                    <View style={{ flex: 1, gap: 4 }}>
-                      <Badge label="RACE EVENT" tone="accent" />
-                      <Text style={[styles.itemTitle, { color: colors.ink }]}>{ev.title}</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
+                    <Text style={[TYPE.headingItem, { color: colors.ink, flex: 1 }]}>
+                      {ev.title}
+                    </Text>
+                    <Ionicons name="arrow-forward" size={18} color={colors.ink} />
                   </View>
-                  <Text style={[styles.metaLine, { color: colors.inkMuted }]}>
+                  <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
                     {formatDateTime(ev.starts_at, ev.timezone)}
                   </Text>
-                  <Text style={[styles.metaLine, { color: colors.inkMuted }]}>
+                  <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
                     {ev.location_name}
                     {ev.capacity ? ` · Capacity ${ev.capacity}` : ''}
                   </Text>
-                </Card>
-              </Pressable>
-            ))
+                </Pressable>
+              ))}
+            </View>
           )
         ) : (
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: 16 }}>
             <View style={styles.periodRow}>
               {(
                 [
@@ -267,90 +255,78 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
                   { value: 'month', label: 'Month' },
                   { value: 'all', label: 'All time' },
                 ] as { value: LeaderboardPeriod; label: string }[]
-              ).map((opt) => {
-                const selected = period === opt.value;
-                return (
-                  <Pressable
-                    key={opt.value}
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      setPeriod(opt.value);
-                    }}
-                    style={[
-                      styles.periodPill,
-                      {
-                        backgroundColor: selected ? colors.accent : colors.surface,
-                        borderColor: selected ? colors.accent : colors.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: '800',
-                        color: selected ? colors.accentFg : colors.inkMuted,
-                      }}
-                    >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+              ).map((opt) => (
+                <SharpChip
+                  key={opt.value}
+                  label={opt.label}
+                  active={period === opt.value}
+                  onPress={() => setPeriod(opt.value)}
+                />
+              ))}
             </View>
 
             {!leaderboard || leaderboard.entries.length === 0 ? (
-              <Card>
-                <StateBox
-                  kind="empty"
-                  title="No runs logged for this period"
-                  description="Record a GPS run or import a GPX file linked to this community to claim #1."
-                />
-              </Card>
+              <StateBox
+                kind="empty"
+                title="No runs logged yet"
+                description="Record a GPS run or import a GPX file linked to this club to claim #1."
+                showWatermark
+              />
             ) : (
-              <Card style={{ padding: 0, overflow: 'hidden' }}>
-                {leaderboard.entries.map((entry, idx) => {
+              <View style={{ gap: 12 }}>
+                {leaderboard.entries.map((entry) => {
                   const isFirst = entry.rank === 1;
-                  const isTopThree = entry.rank <= 3;
+                  if (isFirst) {
+                    return (
+                      <AccentHeroCard key={entry.user_id} showArcs={false} style={styles.lbHero}>
+                        <Text style={[TYPE.displayRank, { color: colors.accentFg }]}>
+                          {entry.rank}
+                        </Text>
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text style={[TYPE.headingCard, { color: colors.accentFg }]}>
+                            {entry.user_name}
+                          </Text>
+                          <Text style={[TYPE.bodySmall, { color: colors.accentFg, opacity: 0.9 }]}>
+                            {entry.activities_count} runs in{' '}
+                            {formatDurationLabel(entry.total_moving_time_seconds)}
+                          </Text>
+                          <Text style={[TYPE.bodySmall, { color: colors.accentFg, opacity: 0.9 }]}>
+                            {formatPace(entry.average_pace_sec_per_km)}
+                          </Text>
+                        </View>
+                        <View style={styles.lbDistCol}>
+                          <Text
+                            style={[
+                              TYPE.headingSection,
+                              { color: colors.accentFg, fontVariant: ['tabular-nums'] },
+                            ]}
+                          >
+                            {entry.total_distance_km.toFixed(2)}
+                          </Text>
+                          <Text style={[TYPE.captionUnit, { color: colors.accentFg }]}>km</Text>
+                        </View>
+                      </AccentHeroCard>
+                    );
+                  }
+
                   return (
                     <View
                       key={entry.user_id}
-                      style={[
-                        styles.lbRow,
-                        idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
-                      ]}
+                      style={[styles.lbRow, { borderBottomColor: colors.border }]}
                     >
-                      <View
+                      <Text
                         style={[
-                          styles.rankBadge,
-                          {
-                            backgroundColor: isFirst
-                              ? colors.voltSoft
-                              : isTopThree
-                                ? colors.accentSoft
-                                : colors.surfaceMuted,
-                          },
+                          TYPE.headingCard,
+                          { color: colors.inkMuted, width: 32, fontVariant: ['tabular-nums'] },
                         ]}
                       >
-                        <Text
-                          style={[
-                            styles.lbRank,
-                            {
-                              color: isFirst
-                                ? colors.voltSoftInk
-                                : isTopThree
-                                  ? colors.accentSoftInk
-                                  : colors.inkMuted,
-                            },
-                          ]}
-                        >
-                          #{entry.rank}
-                        </Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.lbName, { color: colors.ink }]}>
+                        {entry.rank}
+                      </Text>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={[TYPE.headingItem, { color: colors.ink }]}>
                           {entry.user_name}
                         </Text>
-                        <Text style={[styles.lbSub, { color: colors.inkMuted }]}>
+                        <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
                           {entry.activities_count} runs ·{' '}
                           {formatDurationLabel(entry.total_moving_time_seconds)} ·{' '}
                           {formatPace(entry.average_pace_sec_per_km)}
@@ -358,16 +334,17 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
                       </View>
                       <Text
                         style={[
-                          styles.lbDist,
-                          { color: isFirst ? colors.voltSoftInk : colors.ink },
+                          TYPE.headingItem,
+                          { color: colors.ink, fontVariant: ['tabular-nums'] },
                         ]}
                       >
-                        {entry.total_distance_km.toFixed(2)} km
+                        {entry.total_distance_km.toFixed(2)}{' '}
+                        <Text style={[TYPE.captionUnit, { color: colors.inkMuted }]}>km</Text>
                       </Text>
                     </View>
                   );
                 })}
-              </Card>
+              </View>
             )}
           </View>
         )}
@@ -377,108 +354,54 @@ export function CommunityDetailScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  segmentWrap: {
+  tabsWrap: {
     paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 6,
-  },
-  segmentShell: {
-    borderRadius: 999,
-  },
-  segmentRow: {
-    flexDirection: 'row',
-    padding: 4,
-    gap: 4,
-  },
-  segmentBtn: {
-    flex: 1,
-    minHeight: 40,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentText: {
-    fontSize: 13,
-    fontWeight: '800',
   },
   scroll: {
     padding: 16,
     gap: 12,
-    paddingBottom: 118,
+    paddingBottom: 120,
+    flexGrow: 1,
   },
-  sectionTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
+  flatRow: {
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    gap: 5,
   },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
   },
-  itemTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  metaLine: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontVariant: ['tabular-nums'],
-  },
-  chipRow: {
+  metaStrip: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     marginTop: 2,
-  },
-  chipText: {
-    fontSize: 13,
   },
   periodRow: {
     flexDirection: 'row',
     gap: 8,
   },
-  periodPill: {
-    minHeight: 40,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    borderWidth: 1,
+  lbHero: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+  },
+  lbDistCol: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 3,
   },
   lbRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    gap: 12,
-  },
-  rankBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lbRank: {
-    fontSize: 14,
-    fontWeight: '900',
-    fontVariant: ['tabular-nums'],
-  },
-  lbName: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  lbSub: {
-    fontSize: 12,
-    marginTop: 2,
-    fontVariant: ['tabular-nums'],
-  },
-  lbDist: {
-    fontSize: 16,
-    fontWeight: '900',
-    fontVariant: ['tabular-nums'],
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    gap: 10,
   },
 });

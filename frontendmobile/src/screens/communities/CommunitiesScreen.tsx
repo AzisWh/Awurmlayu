@@ -9,13 +9,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiError } from '../../api/client';
 import { useCommunities } from '../../hooks/useCommunities';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useThemeStore } from '../../stores/useThemeStore';
+import { RADIUS } from '../../theme/tokens';
+import { TYPE } from '../../theme/typography';
 import { AppBackdrop } from '../../components/AppBackdrop';
-import { Badge, Card, StateBox } from '../../components/UiPrimitives';
+import { AccentHeroCard, SquareAvatar } from '../../components/PlayOnPrimitives';
+import { StateBox } from '../../components/UiPrimitives';
 import { formatRoleLabel } from '../../utils/format';
 import type { CommunitiesStackParamList } from '../../navigation/types';
 
@@ -27,6 +31,7 @@ export function CommunitiesScreen({ navigation }: Props) {
   const { data: communities = [], isLoading, isRefetching, error, refetch } = useCommunities();
 
   const errorMessage = error instanceof ApiError ? error.firstError() : error?.message || '';
+  const initials = (user?.name || 'PO').slice(0, 2).toUpperCase();
 
   return (
     <AppBackdrop>
@@ -44,94 +49,113 @@ export function CommunitiesScreen({ navigation }: Props) {
           }
           ListHeaderComponent={
             <View style={styles.headerBlock}>
-              <View style={styles.brandRow}>
-                <View style={[styles.logoPill, { backgroundColor: colors.accent }]}>
-                  <Text style={[styles.logoText, { color: colors.accentFg }]}>PO</Text>
+              <View style={styles.userRow}>
+                <SquareAvatar initials={initials} size={40} />
+                <View style={{ gap: 1 }}>
+                  <Text style={[TYPE.bodyStrong, { color: colors.ink }]}>
+                    {user?.name || 'Runner'}
+                  </Text>
+                  <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>Ready to run</Text>
                 </View>
-                <Text style={[styles.eyebrow, { color: colors.accentSoftInk }]}>
-                  READY TO RUN · {(user?.name || 'RUNNER').toUpperCase()}
-                </Text>
               </View>
-              <Text style={[styles.heading, { color: colors.ink }]}>Running clubs</Text>
+              <Text style={[TYPE.headingPage, { color: colors.ink }]}>Running clubs</Text>
             </View>
           }
           ListEmptyComponent={
             isLoading ? (
-              <Card>
-                <StateBox
-                  kind="loading"
-                  title="Loading communities"
-                  description="Fetching your active running clubs and upcoming sessions."
-                />
-              </Card>
+              <StateBox
+                kind="loading"
+                title="Loading clubs"
+                description="Fetching your active running clubs and upcoming sessions."
+              />
             ) : error ? (
-              <Card>
-                <StateBox
-                  kind="error"
-                  title="Could not load communities"
-                  description={errorMessage || 'Could not load communities.'}
-                  actionLabel="Retry"
-                  onAction={() => void refetch()}
-                />
-              </Card>
+              <StateBox
+                kind="error"
+                title="Could not load clubs"
+                description={errorMessage || 'Could not load communities.'}
+                actionLabel="Retry"
+                onAction={() => void refetch()}
+              />
             ) : (
-              <Card>
-                <StateBox
-                  kind="empty"
-                  title="No communities yet"
-                  description="Ask your running club Owner or Admin to add your email. You can still record personal GPS runs in the Record tab."
-                />
-              </Card>
+              <StateBox
+                kind="empty"
+                title="No clubs yet"
+                description="Ask your running club Owner or Admin to add your email. You can still record personal GPS runs in the Record tab."
+                showWatermark
+              />
             )
           }
           renderItem={({ item }) => (
             <Pressable
-              onPress={() =>
+              onPress={() => {
+                void Haptics.selectionAsync();
                 navigation.navigate('CommunityDetail', {
                   communityId: item.id,
                   communityName: item.name,
-                })
-              }
-              style={({ pressed }) => ({ opacity: pressed ? 0.86 : 1 })}
+                });
+              }}
+              style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}
             >
-              <Card style={{ gap: 12 }}>
-                <View style={styles.rowBetween}>
-                  <View style={{ flex: 1, gap: 6 }}>
-                    <Badge label={formatRoleLabel(item.my_role)} tone="volt" />
-                    <Text style={[styles.clubName, { color: colors.ink }]}>{item.name}</Text>
-                  </View>
-                  <View style={[styles.arrowCircle, { backgroundColor: colors.surfaceMuted }]}>
-                    <Ionicons name="arrow-forward" size={18} color={colors.ink} />
-                  </View>
-                </View>
-
-                {item.description ? (
-                  <Text style={[styles.clubDesc, { color: colors.inkMuted }]} numberOfLines={2}>
-                    {item.description}
+              <AccentHeroCard style={styles.clubCard}>
+                <View style={{ gap: 6 }}>
+                  <Text style={[TYPE.captionStrong, { color: colors.accentFg }]}>
+                    {formatRoleLabel(item.my_role)}
                   </Text>
-                ) : null}
+                  <Text style={[TYPE.headingHero, { color: colors.accentFg }]}>
+                    {item.name}
+                  </Text>
+                  {item.description ? (
+                    <Text
+                      style={[TYPE.body, { color: colors.accentFg, opacity: 0.9 }]}
+                      numberOfLines={3}
+                    >
+                      {item.description}
+                    </Text>
+                  ) : null}
+                </View>
 
-                <View style={[styles.metricsRow, { borderTopColor: colors.border }]}>
-                  <View style={styles.metricCol}>
-                    <Text style={[styles.metricNum, { color: colors.ink }]}>
-                      {item.members_count}
-                    </Text>
-                    <Text style={[styles.metricLbl, { color: colors.inkMuted }]}>MEMBERS</Text>
+                <View style={styles.clubBottomRow}>
+                  <View style={styles.metricsGroup}>
+                    <View style={styles.metricCol}>
+                      <Text
+                        style={[
+                          TYPE.headingSection,
+                          { color: colors.accentFg, fontVariant: ['tabular-nums'] },
+                        ]}
+                      >
+                        {item.members_count}
+                      </Text>
+                      <Text style={[TYPE.captionUnit, { color: colors.accentFg }]}>members</Text>
+                    </View>
+                    <View style={styles.metricCol}>
+                      <Text
+                        style={[
+                          TYPE.headingSection,
+                          { color: colors.accentFg, fontVariant: ['tabular-nums'] },
+                        ]}
+                      >
+                        {item.running_schedules_count}
+                      </Text>
+                      <Text style={[TYPE.captionUnit, { color: colors.accentFg }]}>runs</Text>
+                    </View>
+                    <View style={styles.metricCol}>
+                      <Text
+                        style={[
+                          TYPE.headingSection,
+                          { color: colors.accentFg, fontVariant: ['tabular-nums'] },
+                        ]}
+                      >
+                        {item.events_count}
+                      </Text>
+                      <Text style={[TYPE.captionUnit, { color: colors.accentFg }]}>events</Text>
+                    </View>
                   </View>
-                  <View style={styles.metricCol}>
-                    <Text style={[styles.metricNum, { color: colors.ink }]}>
-                      {item.running_schedules_count}
-                    </Text>
-                    <Text style={[styles.metricLbl, { color: colors.inkMuted }]}>RUNS</Text>
-                  </View>
-                  <View style={styles.metricCol}>
-                    <Text style={[styles.metricNum, { color: colors.accent }]}>
-                      {item.events_count}
-                    </Text>
-                    <Text style={[styles.metricLbl, { color: colors.inkMuted }]}>EVENTS</Text>
+
+                  <View style={[styles.arrowSquare, { backgroundColor: colors.onAccentBg }]}>
+                    <Ionicons name="arrow-forward" size={20} color={colors.onAccentText} />
                   </View>
                 </View>
-              </Card>
+              </AccentHeroCard>
             </Pressable>
           )}
         />
@@ -141,80 +165,43 @@ export function CommunitiesScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
   listContent: {
-    padding: 16,
-    gap: 14,
-    paddingBottom: 118,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    gap: 16,
+    paddingBottom: 120,
   },
   headerBlock: {
-    gap: 8,
-    marginBottom: 4,
+    gap: 18,
   },
-  brandRow: {
+  userRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 12,
   },
-  logoPill: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+  clubCard: {
+    gap: 20,
+    padding: 18,
   },
-  logoText: {
-    fontSize: 11,
-    fontWeight: '900',
-  },
-  eyebrow: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  heading: {
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-  },
-  rowBetween: {
+  clubBottomRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
   },
-  clubName: {
-    fontSize: 19,
-    fontWeight: '800',
-  },
-  arrowCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  clubDesc: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  metricsRow: {
+  metricsGroup: {
     flexDirection: 'row',
-    paddingTop: 12,
-    borderTopWidth: 1,
-  },
-  metricCol: {
+    gap: 22,
     flex: 1,
   },
-  metricNum: {
-    fontSize: 18,
-    fontWeight: '900',
-    fontVariant: ['tabular-nums'],
+  metricCol: {
+    gap: 2,
   },
-  metricLbl: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    marginTop: 2,
+  arrowSquare: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
