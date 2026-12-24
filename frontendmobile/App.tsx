@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import { useFonts } from 'expo-font';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { queryClient } from './src/api/queryClient';
@@ -20,18 +21,28 @@ export default function App() {
   const hydrateAuth = useAuthStore((s) => s.hydrate);
   const hydrated = useAuthStore((s) => s.hydrated);
 
+  const [fontsLoaded, fontError] = useFonts({
+    'ArchivoExtraCondensed-ExtraBoldItalic': require('./assets/fonts/ArchivoExtraCondensed-ExtraBoldItalic.ttf'),
+    'ArchivoExtraCondensed-BlackItalic': require('./assets/fonts/ArchivoExtraCondensed-BlackItalic.ttf'),
+    'Archivo-Regular': require('./assets/fonts/Archivo-Regular.ttf'),
+    'Archivo-Medium': require('./assets/fonts/Archivo-Medium.ttf'),
+    'Archivo-SemiBold': require('./assets/fonts/Archivo-SemiBold.ttf'),
+  });
+
   useEffect(() => {
     void hydrateTheme();
     void hydrateAuth();
   }, [hydrateTheme, hydrateAuth]);
+
+  const appReady = hydrated && (fontsLoaded || Boolean(fontError));
 
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
         <View style={styles.root}>
-          <RootNavigator />
-          <SplashOverlay ready={hydrated} />
+          {fontsLoaded || fontError ? <RootNavigator /> : null}
+          <SplashOverlay ready={appReady} fontsReady={fontsLoaded} />
         </View>
       </QueryClientProvider>
     </SafeAreaProvider>
