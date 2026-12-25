@@ -16,6 +16,7 @@ import { GlassSurface } from '../../components/GlassSurface';
 import { Badge, Button, Card, StateBox } from '../../components/UiPrimitives';
 import { RouteMap } from '../../components/RouteMap';
 import { formatDateTime, formatDurationLabel, formatPace } from '../../utils/format';
+import { formatKalcerStamp, getKalcerVerdictPresentation } from '../../utils/kalcer';
 import { formatTierLabel, getTierMeta } from '../../utils/ranked';
 import type { ActivitiesStackParamList } from '../../navigation/types';
 
@@ -302,6 +303,60 @@ export function ActivityDetailScreen({ route, navigation }: Props) {
           </Card>
         ) : null}
 
+        {activity.kalcer ? (
+          <Pressable
+            onPress={() => {
+              void Haptics.selectionAsync();
+              navigation.navigate('KalcerResult', {
+                activity,
+                kalcerResult: activity.kalcer!,
+              });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="View Kalcer Check breakdown"
+            style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+          >
+            <Card style={{ gap: 8 }}>
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View
+                    style={[
+                      styles.kalcerBadgeIcon,
+                      { backgroundColor: colors.accent },
+                    ]}
+                  >
+                    <Ionicons
+                      name={getKalcerVerdictPresentation(activity.kalcer.verdict).icon}
+                      size={16}
+                      color={colors.accentFg}
+                    />
+                  </View>
+                  <View>
+                    <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>
+                      KALCER CHECK
+                    </Text>
+                    <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+                      {formatKalcerStamp(activity.kalcer)}
+                    </Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
+              </View>
+              <Text numberOfLines={2} style={[styles.helper, { color: colors.inkMuted }]}>
+                {activity.kalcer.roast_comment}
+              </Text>
+            </Card>
+          </Pressable>
+        ) : (
+          <Button
+            label="Run Kalcer Check"
+            variant="secondary"
+            icon="camera-outline"
+            haptic="medium"
+            onPress={() => navigation.navigate('KalcerCamera', { activity })}
+          />
+        )}
+
         <Button
           label="Share Run Card"
           variant="primary"
@@ -431,6 +486,13 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '800',
+  },
+  kalcerBadgeIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   helper: {
     fontSize: 13,

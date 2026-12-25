@@ -1,6 +1,7 @@
 import { apiRequest } from '../api/client';
 import type {
   ApiResponse,
+  KalcerCheckResponse,
   PaginatedResponse,
   RankedTier,
   RunMode,
@@ -107,5 +108,23 @@ export const activityService = {
 
   async remove(activityId: number): Promise<void> {
     await apiRequest(`/api/v1/activities/${activityId}`, { method: 'DELETE' });
+  },
+
+  async kalcerCheck(activityId: number, photoUri: string): Promise<KalcerCheckResponse> {
+    const fd = new FormData();
+    fd.append('photo', {
+      uri: photoUri,
+      name: 'kalcer-fit.jpg',
+      type: 'image/jpeg',
+    } as unknown as Blob);
+
+    const res = await apiRequest<ApiResponse<KalcerCheckResponse>>(
+      `/api/v1/activities/${activityId}/kalcer-check`,
+      {
+        method: 'POST',
+        formData: fd,
+      },
+    );
+    return res.data;
   },
 };

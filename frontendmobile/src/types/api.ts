@@ -222,6 +222,34 @@ export interface RankedEvaluationResultDto {
   newly_earned_badges: UserBadgeDto[];
 }
 
+export type KalcerVerdict = 'kalcer' | 'almost_kalcer' | 'not_kalcer';
+
+export interface KalcerBreakdownItemDto {
+  code: string;
+  label: string;
+  points: number;
+}
+
+export interface KalcerResultDto {
+  verdict: KalcerVerdict;
+  tier_label: string;
+  score: number;
+  breakdown: KalcerBreakdownItemDto[];
+  roast_comment: string;
+  upgrade_tip: string;
+  checked_at: string;
+}
+
+export interface KalcerCheckResponse {
+  is_valid: boolean;
+  invalid_reason: string | null;
+  framing_feedback: string | null;
+  result: KalcerResultDto | null;
+  checks_used_on_activity: number;
+  max_checks_per_activity: number;
+  daily_checks_remaining: number;
+}
+
 export interface RunningActivityDto {
   id: number;
   user_id: number;
@@ -253,6 +281,8 @@ export interface RunningActivityDto {
   xp_earned?: number;
   route_match_percent?: number | null;
   ranked_result?: RankedEvaluationResultDto | null;
+  kalcer?: KalcerResultDto | null;
+  kalcer_check_count?: number;
 }
 
 export interface LeaderboardEntryDto {
