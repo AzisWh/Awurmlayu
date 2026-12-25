@@ -3,8 +3,9 @@ import { AppState } from 'react-native';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useRunRecorderStore } from '../stores/useRunRecorderStore';
+import { buildLiveRunPayload, useRunRecorderStore } from '../stores/useRunRecorderStore';
 import { BACKGROUND_LOCATION_TASK } from '../tasks/backgroundLocationTask';
+import { endRunActivity, startRunActivity } from '../services/liveRunActivity';
 
 const KEEP_AWAKE_TAG = 'awurun-run-recorder';
 
@@ -59,6 +60,13 @@ export function useGpsRecorder() {
   useEffect(() => {
     void requestInitialLocation();
 
+    // Ensure 1s UI clock runs if a session was restored from an active run draft
+    if (useRunRecorderStore.getState().status !== 'idle' && !timerRef.current) {
+      timerRef.current = setInterval(() => {
+        useRunRecorderStore.getState().syncClock();
+      }, 1000);
+    }
+
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         useRunRecorderStore.getState().syncClock();
@@ -86,6 +94,7 @@ export function useGpsRecorder() {
     await stopHardware();
     useRunRecorderStore.getState().beginRecording();
     void activateKeepAwakeAsync(KEEP_AWAKE_TAG);
+    void startRunActivity(buildLiveRunPayload(useRunRecorderStore.getState()));
 
     timerRef.current = setInterval(() => {
       useRunRecorderStore.getState().syncClock();
@@ -146,6 +155,7 @@ export function useGpsRecorder() {
   }, [requestInitialLocation, stopHardware]);
 
   const discard = useCallback(() => {
+    void endRunActivity();
     void stopHardware().finally(() => {
       useRunRecorderStore.getState().reset();
     });

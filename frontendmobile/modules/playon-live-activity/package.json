@@ -1,0 +1,7 @@
+{
+  "name": "playon-live-activity",
+  "version": "1.0.0",
+  "description": "Local Expo module for PlayOn iOS Dynamic Island Live Activities and Android Live Updates ongoing run notifications.",
+  "main": "index.ts",
+  "private": true
+}

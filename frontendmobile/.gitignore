@@ -41,3 +41,6 @@ yarn-error.*
 /android
 /releases
 *.apk
+
+# local Expo module build artifacts
+modules/*/android/build/

@@ -6,6 +6,17 @@ import {
   type ElevationTrackerState,
 } from '../utils/elevationTracker';
 import { haversineMeters } from '../utils/format';
+import { getTierMeta } from '../utils/ranked';
+import {
+  clearActiveRunDraft,
+  saveActiveRunDraft,
+  type ActiveRunDraft,
+} from '../utils/activeRunDraft';
+import {
+  endRunActivity,
+  updateRunActivity,
+  type LiveRunPayload,
+} from '../services/liveRunActivity';
 
 export type RecorderStatus = 'idle' | 'recording' | 'paused';
 export type LocationPermissionState = 'unknown' | 'granted' | 'denied';
@@ -20,6 +31,7 @@ interface RunRecorderState {
   status: RecorderStatus;
   permissionState: LocationPermissionState;
   backgroundTrackingActive: boolean;
+  pendingFinishPrompt: boolean;
   currentPos: [number, number] | null;
   gpsAccuracy: number | null;
   routePoints: [number, number][];
@@ -41,11 +53,14 @@ interface RunRecorderState {
 
   setPermissionState: (permission: LocationPermissionState) => void;
   setBackgroundTrackingActive: (active: boolean) => void;
+  setPendingFinishPrompt: (pending: boolean) => void;
   setPosition: (pos: [number, number], accuracy: number | null) => void;
   configureSession: (config: RunSessionConfig) => void;
+  hydrateFromDraft: (draft: ActiveRunDraft) => void;
   beginRecording: () => void;
   pause: () => void;
   resume: () => void;
+  togglePause: () => void;
   syncClock: () => void;
   appendGpsSample: (
     coord: [number, number],
@@ -58,10 +73,72 @@ interface RunRecorderState {
   reset: () => void;
 }
 
+export function buildLiveRunPayload(state: RunRecorderState): LiveRunPayload {
+  const now = Date.now();
+  const activeMs =
+    state.status === 'recording' && state.activeSegmentStartedAtMs !== null
+      ? Math.max(0, now - state.activeSegmentStartedAtMs)
+      : 0;
+  const totalMovingMs = state.accumulatedMovingMs + activeMs;
+  const movingSec = Math.floor(totalMovingMs / 1000);
+
+  const paceSecPerKm =
+    state.distanceMeters >= 10 && movingSec > 0
+      ? movingSec / (state.distanceMeters / 1000)
+      : null;
+
+  let targetDistanceMeters: number | undefined;
+  if (state.runMode === 'ranked') {
+    if (state.activeRoute && state.activeRoute.distance_meters > 0) {
+      targetDistanceMeters = state.activeRoute.distance_meters;
+    } else {
+      targetDistanceMeters = getTierMeta(state.rankedTier).ownRouteTargetKm * 1000;
+    }
+  }
+
+  return {
+    runMode: state.runMode,
+    rankedTier: state.runMode === 'ranked' ? (state.rankedTier ?? 'beginner') : undefined,
+    distanceMeters: state.distanceMeters,
+    paceSecPerKm,
+    elapsedSeconds: movingSec,
+    // Adjusted start epoch so native iOS SwiftUI Timer / Android Chronometer resumes cleanly with zero drift
+    timerStartEpochMs: now - totalMovingMs,
+    isPaused: state.status === 'paused',
+    targetDistanceMeters,
+  };
+}
+
+function persistDraftFromState(state: RunRecorderState, force = false): void {
+  if (state.status !== 'recording' && state.status !== 'paused') {
+    return;
+  }
+  saveActiveRunDraft(
+    {
+      status: state.status,
+      runMode: state.runMode,
+      rankedTier: state.rankedTier,
+      activeRoute: state.activeRoute,
+      routePoints: state.routePoints,
+      distanceMeters: state.distanceMeters,
+      movingSeconds: state.movingSeconds,
+      elapsedSeconds: state.elapsedSeconds,
+      elevationGain: state.elevationGain,
+      startedAt: state.startedAt,
+      startedAtMs: state.startedAtMs,
+      accumulatedMovingMs: state.accumulatedMovingMs,
+      activeSegmentStartedAtMs: state.activeSegmentStartedAtMs,
+      savedAtMs: Date.now(),
+    },
+    force,
+  );
+}
+
 export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
   status: 'idle',
   permissionState: 'unknown',
   backgroundTrackingActive: false,
+  pendingFinishPrompt: false,
   currentPos: null,
   gpsAccuracy: null,
   routePoints: [],
@@ -84,6 +161,8 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
 
   setBackgroundTrackingActive: (backgroundTrackingActive) => set({ backgroundTrackingActive }),
 
+  setPendingFinishPrompt: (pendingFinishPrompt) => set({ pendingFinishPrompt }),
+
   setPosition: (currentPos, gpsAccuracy) => set({ currentPos, gpsAccuracy }),
 
   configureSession: ({ runMode, rankedTier, activeRoute }) => {
@@ -97,10 +176,42 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
     });
   },
 
+  hydrateFromDraft: (draft) => {
+    const state = get();
+    if (state.status !== 'idle') return;
+    const now = Date.now();
+    const activeMs =
+      draft.status === 'recording' && draft.activeSegmentStartedAtMs !== null
+        ? Math.max(0, now - draft.activeSegmentStartedAtMs)
+        : 0;
+    const totalMovingMs = draft.accumulatedMovingMs + activeMs;
+
+    set({
+      status: draft.status,
+      runMode: draft.runMode,
+      rankedTier: draft.rankedTier,
+      activeRoute: draft.activeRoute,
+      routePoints: draft.routePoints,
+      currentPos: draft.routePoints.length > 0 ? draft.routePoints[draft.routePoints.length - 1] : null,
+      distanceMeters: draft.distanceMeters,
+      movingSeconds: Math.floor(totalMovingMs / 1000),
+      elapsedSeconds: draft.startedAtMs
+        ? Math.floor(Math.max(0, now - draft.startedAtMs) / 1000)
+        : draft.elapsedSeconds,
+      elevationGain: draft.elevationGain,
+      elevationTracker: createElevationTrackerState(),
+      startedAt: draft.startedAt,
+      startedAtMs: draft.startedAtMs,
+      accumulatedMovingMs: draft.accumulatedMovingMs,
+      activeSegmentStartedAtMs: draft.activeSegmentStartedAtMs,
+    });
+  },
+
   beginRecording: () => {
     const now = Date.now();
     set({
       status: 'recording',
+      pendingFinishPrompt: false,
       routePoints: [],
       distanceMeters: 0,
       movingSeconds: 0,
@@ -113,6 +224,7 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
       accumulatedMovingMs: 0,
       activeSegmentStartedAtMs: now,
     });
+    persistDraftFromState(get(), true);
   },
 
   pause: () => {
@@ -132,6 +244,9 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
         ? Math.floor(Math.max(0, now - state.startedAtMs) / 1000)
         : state.elapsedSeconds,
     });
+    const nextState = get();
+    persistDraftFromState(nextState, true);
+    void updateRunActivity(buildLiveRunPayload(nextState));
   },
 
   resume: () => {
@@ -145,6 +260,18 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
         ? Math.floor(Math.max(0, now - state.startedAtMs) / 1000)
         : state.elapsedSeconds,
     });
+    const nextState = get();
+    persistDraftFromState(nextState, true);
+    void updateRunActivity(buildLiveRunPayload(nextState));
+  },
+
+  togglePause: () => {
+    const status = get().status;
+    if (status === 'recording') {
+      get().pause();
+    } else if (status === 'paused') {
+      get().resume();
+    }
   },
 
   syncClock: () => {
@@ -200,6 +327,9 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
         elevationGain: nextElevation.gainMeters,
         lastSampleTimestampMs: sampleNowMs,
       });
+      const updated = get();
+      persistDraftFromState(updated, false);
+      void updateRunActivity(buildLiveRunPayload(updated));
       return;
     }
 
@@ -228,12 +358,19 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
       elevationGain: nextElevation.gainMeters,
       lastSampleTimestampMs: sampleNowMs,
     });
+
+    const updated = get();
+    persistDraftFromState(updated, false);
+    void updateRunActivity(buildLiveRunPayload(updated));
   },
 
-  reset: () =>
+  reset: () => {
+    clearActiveRunDraft();
+    void endRunActivity();
     set({
       status: 'idle',
       backgroundTrackingActive: false,
+      pendingFinishPrompt: false,
       routePoints: [],
       distanceMeters: 0,
       movingSeconds: 0,
@@ -245,5 +382,6 @@ export const useRunRecorderStore = create<RunRecorderState>((set, get) => ({
       startedAtMs: null,
       accumulatedMovingMs: 0,
       activeSegmentStartedAtMs: null,
-    }),
+    });
+  },
 }));
