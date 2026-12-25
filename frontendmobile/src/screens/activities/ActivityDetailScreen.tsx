@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
 import { ApiError } from '../../api/client';
 import {
   useActivityDetail,
@@ -123,6 +124,28 @@ export function ActivityDetailScreen({ route, navigation }: Props) {
       {points.length > 0 ? (
         <View style={styles.mapHero}>
           <RouteMap points={points} edgeToEdge bottomPadding={95} />
+          {points.length >= 2 ? (
+            <Pressable
+              onPress={() => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                navigation.navigate('RouteFlyover', { activity });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Play full-screen run animation"
+              style={({ pressed }) => [
+                styles.flyoverBtn,
+                {
+                  backgroundColor: colors.accent,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="play" size={14} color={colors.accentFg} />
+              <Text style={[styles.flyoverBtnText, { color: colors.accentFg }]}>
+                Run animation
+              </Text>
+            </Pressable>
+          ) : null}
           <View style={styles.mapOverlay}>
             <GlassSurface style={styles.overlayPill} contentStyle={styles.overlayContent}>
               <View style={{ flex: 1 }}>
@@ -309,6 +332,27 @@ const styles = StyleSheet.create({
     height: 320,
     width: '100%',
     position: 'relative',
+  },
+  flyoverBtn: {
+    position: 'absolute',
+    top: 12,
+    right: 14,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    shadowColor: '#181715',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  flyoverBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
   mapOverlay: {
     position: 'absolute',

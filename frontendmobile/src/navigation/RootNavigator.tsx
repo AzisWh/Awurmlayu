@@ -1,6 +1,11 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  DefaultTheme,
+  DarkTheme,
+  getFocusedRouteNameFromRoute,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
   createBottomTabNavigator,
@@ -24,6 +29,7 @@ import { RoutePreviewScreen } from '../screens/record/RoutePreviewScreen';
 import { RecordRunScreen } from '../screens/record/RecordRunScreen';
 import { ActivitiesScreen } from '../screens/activities/ActivitiesScreen';
 import { ActivityDetailScreen } from '../screens/activities/ActivityDetailScreen';
+import { RouteFlyoverScreen } from '../screens/activities/RouteFlyoverScreen';
 import { ShareActivityScreen } from '../screens/activities/ShareActivityScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import type {
@@ -127,6 +133,15 @@ function ActivitiesNavigator() {
         options={{ title: 'Run detail' }}
       />
       <ActivitiesStack.Screen
+        name="RouteFlyover"
+        component={RouteFlyoverScreen}
+        options={{
+          headerShown: false,
+          animation: 'fade',
+          gestureEnabled: false,
+        }}
+      />
+      <ActivitiesStack.Screen
         name="ShareActivity"
         component={ShareActivityScreen}
         options={{ title: 'Share run' }}
@@ -144,6 +159,14 @@ function ActivitiesNavigator() {
 function InvertedFloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const colors = useThemeStore((s) => s.colors);
   const insets = useSafeAreaInsets();
+
+  const currentTabRoute = state.routes[state.index];
+  const focusedNestedRoute = currentTabRoute
+    ? getFocusedRouteNameFromRoute(currentTabRoute)
+    : undefined;
+  if (focusedNestedRoute === 'RouteFlyover') {
+    return null;
+  }
 
   return (
     <View
