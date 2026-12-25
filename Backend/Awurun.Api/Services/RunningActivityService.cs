@@ -534,7 +534,9 @@ public class RunningActivityService(
             a.RankedCompleted,
             a.XpEarned,
             a.RouteMatchPercent,
-            rankedResult);
+            rankedResult,
+            KalcerCheckService.DeserializeResult(a.KalcerResultJson),
+            a.KalcerCheckCount);
     }
 
     private static double? ComputePaceSecPerKm(double distanceMeters, int movingTimeSeconds) =>

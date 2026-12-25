@@ -30,6 +30,8 @@ import { RecordRunScreen } from '../screens/record/RecordRunScreen';
 import { ActivitiesScreen } from '../screens/activities/ActivitiesScreen';
 import { ActivityDetailScreen } from '../screens/activities/ActivityDetailScreen';
 import { RouteFlyoverScreen } from '../screens/activities/RouteFlyoverScreen';
+import { KalcerCameraScreen } from '../screens/activities/KalcerCameraScreen';
+import { KalcerResultScreen } from '../screens/activities/KalcerResultScreen';
 import { ShareActivityScreen } from '../screens/activities/ShareActivityScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import type {
@@ -110,8 +112,18 @@ function RecordNavigator() {
         options={{ headerShown: false, title: 'Tracker' }}
       />
       <RecordStack.Screen
+        name="KalcerCamera"
+        component={KalcerCameraScreen as React.ComponentType<any>}
+        options={{ headerShown: false, animation: 'fade' }}
+      />
+      <RecordStack.Screen
+        name="KalcerResult"
+        component={KalcerResultScreen as React.ComponentType<any>}
+        options={{ title: 'Kalcer result' }}
+      />
+      <RecordStack.Screen
         name="ShareActivity"
-        component={ShareActivityScreen}
+        component={ShareActivityScreen as React.ComponentType<any>}
         options={{ title: 'Share run' }}
       />
     </RecordStack.Navigator>
@@ -142,8 +154,18 @@ function ActivitiesNavigator() {
         }}
       />
       <ActivitiesStack.Screen
+        name="KalcerCamera"
+        component={KalcerCameraScreen as React.ComponentType<any>}
+        options={{ headerShown: false, animation: 'fade' }}
+      />
+      <ActivitiesStack.Screen
+        name="KalcerResult"
+        component={KalcerResultScreen as React.ComponentType<any>}
+        options={{ title: 'Kalcer result' }}
+      />
+      <ActivitiesStack.Screen
         name="ShareActivity"
-        component={ShareActivityScreen}
+        component={ShareActivityScreen as React.ComponentType<any>}
         options={{ title: 'Share run' }}
       />
     </ActivitiesStack.Navigator>
@@ -156,16 +178,24 @@ function ActivitiesNavigator() {
  * - Inverted fill: #181715 in Light mode, #F4EFE4 in Dark mode
  * - Active item: solid #FF5A1F tile (10px radius) with dark #181715 ink
  */
+const ROOT_TAB_ALLOWED_SCREENS: Record<string, string | undefined> = {
+  HomeTab: 'CommunitiesList',
+  RecordTab: 'RunModeSelect',
+  ActivitiesTab: 'ActivitiesList',
+  ProfileTab: undefined,
+};
+
 function InvertedFloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const colors = useThemeStore((s) => s.colors);
   const insets = useSafeAreaInsets();
 
   const currentTabRoute = state.routes[state.index];
-  const focusedNestedRoute = currentTabRoute
-    ? getFocusedRouteNameFromRoute(currentTabRoute)
-    : undefined;
-  if (focusedNestedRoute === 'RouteFlyover') {
-    return null;
+  if (currentTabRoute && currentTabRoute.name !== 'ProfileTab') {
+    const focusedNestedRoute = getFocusedRouteNameFromRoute(currentTabRoute);
+    const allowedRoot = ROOT_TAB_ALLOWED_SCREENS[currentTabRoute.name];
+    if (focusedNestedRoute !== undefined && focusedNestedRoute !== allowedRoot) {
+      return null;
+    }
   }
 
   return (

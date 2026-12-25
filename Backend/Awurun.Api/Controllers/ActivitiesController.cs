@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Awurun.Api.Data;
 using Awurun.Api.DTOs;
 using Awurun.Api.Middleware;
@@ -15,7 +16,8 @@ namespace Awurun.Api.Controllers;
 public class ActivitiesController(
     AppDbContext db,
     AuthorizationService auth,
-    RunningActivityService activityService) : ControllerBase
+    RunningActivityService activityService,
+    KalcerCheckService kalcerCheckService) : ControllerBase
 {
     [HttpGet("activities")]
     public async Task<ActionResult<PaginatedResponse<RunningActivityDto>>> Index(
@@ -108,6 +110,49 @@ public class ActivitiesController(
         return StatusCode(
             StatusCodes.Status201Created,
             ApiResult.Ok(RunningActivityService.ToDto(imported, includeRoutePoints: true, rankedResult), "GPX activity imported."));
+    }
+
+    [HttpPost("activities/{id:long}/kalcer-check")]
+    [RequestSizeLimit(4 * 1024 * 1024)]
+    public async Task<ActionResult<ApiResponse<KalcerCheckResponse>>> KalcerCheck(
+        long id,
+        CancellationToken ct)
+    {
+        var user = HttpContext.GetCurrentUser();
+        KalcerCheckResponse result;
+
+        if (Request.HasFormContentType)
+        {
+            var form = await Request.ReadFormAsync(ct);
+            var photo = form.Files.GetFile("photo") ?? form.Files.FirstOrDefault();
+            result = await kalcerCheckService.CheckActivityPhotoAsync(user, id, photo, ct);
+        }
+        else
+        {
+            KalcerCheckBase64Request? jsonReq = null;
+            try
+            {
+                jsonReq = await JsonSerializer.DeserializeAsync<KalcerCheckBase64Request>(
+                    Request.Body,
+                    new JsonSerializerOptions
+                    {
+                        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+                        PropertyNameCaseInsensitive = true
+                    },
+                    ct);
+            }
+            catch
+            {
+                throw new DomainException("Please take or choose a photo first.", "photo");
+            }
+
+            result = await kalcerCheckService.CheckActivityPhotoBase64Async(user, id, jsonReq, ct);
+        }
+
+        var message = result.IsValid
+            ? "Kalcer Check completed."
+            : (result.FramingFeedback ?? "Please retake your photo inside the outline.");
+        return Ok(ApiResult.Ok(result, message));
     }
 
     [HttpPatch("activities/{id:long}/link")]

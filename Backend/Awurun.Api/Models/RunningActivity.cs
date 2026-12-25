@@ -26,6 +26,10 @@ public class RunningActivity
     public bool RankedCompleted { get; set; }
     public int XpEarned { get; set; }
     public double? RouteMatchPercent { get; set; }
+    public string? KalcerVerdict { get; set; }
+    public int? KalcerScore { get; set; }
+    public string? KalcerResultJson { get; set; }
+    public int KalcerCheckCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

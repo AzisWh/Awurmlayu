@@ -1,4 +1,4 @@
-import type { RunningActivityDto } from '../types/api';
+import type { KalcerResultDto, RunningActivityDto } from '../types/api';
 
 export type AuthStackParamList = {
   Login: undefined;
@@ -26,8 +26,18 @@ export type RecordStackParamList = {
     routeName: string;
   };
   RecordRun: undefined;
+  KalcerCamera: {
+    activity: RunningActivityDto;
+  };
+  KalcerResult: {
+    activity: RunningActivityDto;
+    kalcerResult: KalcerResultDto;
+    localPhotoUri?: string | null;
+  };
   ShareActivity: {
     activity: RunningActivityDto;
+    initialPhotoUri?: string | null;
+    initialShowKalcerStamp?: boolean;
   };
 };
 
@@ -40,8 +50,18 @@ export type ActivitiesStackParamList = {
   RouteFlyover: {
     activity: RunningActivityDto;
   };
+  KalcerCamera: {
+    activity: RunningActivityDto;
+  };
+  KalcerResult: {
+    activity: RunningActivityDto;
+    kalcerResult: KalcerResultDto;
+    localPhotoUri?: string | null;
+  };
   ShareActivity: {
     activity: RunningActivityDto;
+    initialPhotoUri?: string | null;
+    initialShowKalcerStamp?: boolean;
   };
 };
 

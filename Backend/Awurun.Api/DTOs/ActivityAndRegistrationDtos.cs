@@ -103,7 +103,9 @@ public record RunningActivityDto(
     bool RankedCompleted = false,
     int XpEarned = 0,
     double? RouteMatchPercent = null,
-    RankedEvaluationResultDto? RankedResult = null
+    RankedEvaluationResultDto? RankedResult = null,
+    KalcerResultDto? Kalcer = null,
+    int KalcerCheckCount = 0
 );
 
 public record LeaderboardEntryDto(

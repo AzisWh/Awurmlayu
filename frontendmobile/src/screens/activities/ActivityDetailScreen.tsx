@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,8 +15,14 @@ import { useThemeStore } from '../../stores/useThemeStore';
 import { AppBackdrop } from '../../components/AppBackdrop';
 import { GlassSurface } from '../../components/GlassSurface';
 import { Badge, Button, Card, StateBox } from '../../components/UiPrimitives';
+import { PhotoPreviewModal } from '../../components/PhotoPreviewModal';
 import { RouteMap } from '../../components/RouteMap';
 import { formatDateTime, formatDurationLabel, formatPace } from '../../utils/format';
+import { formatKalcerStamp, getKalcerVerdictPresentation } from '../../utils/kalcer';
+import {
+  deleteKalcerPhotosForActivity,
+  getSavedKalcerPhotoUri,
+} from '../../utils/kalcerPhotoStore';
 import { formatTierLabel, getTierMeta } from '../../utils/ranked';
 import type { ActivitiesStackParamList } from '../../navigation/types';
 
@@ -30,6 +37,16 @@ export function ActivityDetailScreen({ route, navigation }: Props) {
   const detailQuery = useActivityDetail(activityId);
   const linkMutation = useLinkActivityMutation(activityId);
   const deleteMutation = useDeleteActivityMutation();
+  const [savedKalcerPhotoUri, setSavedKalcerPhotoUri] = useState<string | null>(
+    () => getSavedKalcerPhotoUri(activityId),
+  );
+  const [photoPreviewOpen, setPhotoPreviewOpen] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setSavedKalcerPhotoUri(getSavedKalcerPhotoUri(activityId));
+    }, [activityId]),
+  );
 
   useEffect(() => {
     navigation.setOptions({ title: activityTitle });
@@ -61,6 +78,7 @@ export function ActivityDetailScreen({ route, navigation }: Props) {
           onPress: async () => {
             try {
               await deleteMutation.mutateAsync(activityId);
+              deleteKalcerPhotosForActivity(activityId);
               navigation.goBack();
             } catch (err) {
               Alert.alert(
@@ -302,6 +320,79 @@ export function ActivityDetailScreen({ route, navigation }: Props) {
           </Card>
         ) : null}
 
+        {activity.kalcer ? (
+          <Pressable
+            onPress={() => {
+              void Haptics.selectionAsync();
+              navigation.navigate('KalcerResult', {
+                activity,
+                kalcerResult: activity.kalcer!,
+                localPhotoUri: savedKalcerPhotoUri,
+              });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="View Kalcer Check breakdown"
+            style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
+          >
+            <Card style={{ gap: 8 }}>
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                  {savedKalcerPhotoUri ? (
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        void Haptics.selectionAsync();
+                        setPhotoPreviewOpen(true);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Preview full-size outfit photo"
+                    >
+                      <Image
+                        source={{ uri: savedKalcerPhotoUri }}
+                        style={styles.kalcerPhotoThumb}
+                        resizeMode="cover"
+                      />
+                    </Pressable>
+                  ) : (
+                    <View
+                      style={[
+                        styles.kalcerBadgeIcon,
+                        { backgroundColor: colors.accent },
+                      ]}
+                    >
+                      <Ionicons
+                        name={getKalcerVerdictPresentation(activity.kalcer.verdict).icon}
+                        size={16}
+                        color={colors.accentFg}
+                      />
+                    </View>
+                  )}
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>
+                      KALCER CHECK
+                    </Text>
+                    <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+                      {formatKalcerStamp(activity.kalcer)}
+                    </Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
+              </View>
+              <Text numberOfLines={2} style={[styles.helper, { color: colors.inkMuted }]}>
+                {activity.kalcer.roast_comment}
+              </Text>
+            </Card>
+          </Pressable>
+        ) : (
+          <Button
+            label="Run Kalcer Check"
+            variant="secondary"
+            icon="camera-outline"
+            haptic="medium"
+            onPress={() => navigation.navigate('KalcerCamera', { activity })}
+          />
+        )}
+
         <Button
           label="Share Run Card"
           variant="primary"
@@ -319,6 +410,14 @@ export function ActivityDetailScreen({ route, navigation }: Props) {
         />
       </View>
       </ScrollView>
+
+      <PhotoPreviewModal
+        visible={photoPreviewOpen}
+        uri={savedKalcerPhotoUri}
+        caption={activity.kalcer ? formatKalcerStamp(activity.kalcer) : 'Outfit photo'}
+        subtitle={activity.title}
+        onClose={() => setPhotoPreviewOpen(false)}
+      />
     </AppBackdrop>
   );
 }
@@ -326,7 +425,7 @@ export function ActivityDetailScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: {
-    paddingBottom: 118,
+    paddingBottom: 40,
   },
   mapHero: {
     height: 320,
@@ -431,6 +530,18 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '800',
+  },
+  kalcerBadgeIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kalcerPhotoThumb: {
+    width: 44,
+    height: 58,
+    borderRadius: 8,
   },
   helper: {
     fontSize: 13,

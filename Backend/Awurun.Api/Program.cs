@@ -110,6 +110,11 @@ builder.Services.AddScoped<EventService>();
 builder.Services.AddScoped<EventRegistrationService>();
 builder.Services.AddScoped<RankedEvaluationService>();
 builder.Services.AddScoped<RunningActivityService>();
+builder.Services.AddHttpClient<IGeminiVisionClient, GeminiVisionClient>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+builder.Services.AddScoped<KalcerCheckService>();
 
 // Background occurrence generator (skip in test environment)
 if (!builder.Environment.IsEnvironment("Testing"))

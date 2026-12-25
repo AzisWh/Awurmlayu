@@ -83,3 +83,27 @@ export function useDeleteActivityMutation() {
     },
   });
 }
+
+export function useKalcerCheckMutation(activityId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (photo: { uri: string; base64?: string | null }) =>
+      activityService.kalcerCheck(activityId, photo),
+    onSuccess: async (response) => {
+      if (response.is_valid && response.result) {
+        queryClient.setQueryData<RunningActivityDto | undefined>(
+          queryKeys.activityDetail(activityId),
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  kalcer: response.result,
+                  kalcer_check_count: response.checks_used_on_activity,
+                }
+              : prev,
+        );
+        await queryClient.invalidateQueries({ queryKey: queryKeys.allActivities() });
+      }
+    },
+  });
+}

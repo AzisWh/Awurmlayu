@@ -27,6 +27,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<RecommendedRoute> RecommendedRoutes => Set<RecommendedRoute>();
     public DbSet<UserRankedProfile> UserRankedProfiles => Set<UserRankedProfile>();
     public DbSet<UserBadge> UserBadges => Set<UserBadge>();
+    public DbSet<KalcerCheckLog> KalcerCheckLogs => Set<KalcerCheckLog>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -261,6 +262,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                     v => v.HasValue ? v.Value.ToApiValue() : null,
                     v => string.IsNullOrWhiteSpace(v) ? null : ParseRankedTier(v))
                 .HasMaxLength(20);
+            entity.Property(a => a.KalcerVerdict).HasMaxLength(32);
+            entity.Property(a => a.KalcerResultJson).HasColumnName("kalcer_result_json");
+            entity.Property(a => a.KalcerCheckCount).HasDefaultValue(0);
 
             entity.HasIndex(a => new { a.UserId, a.StartsAt });
             entity.HasIndex(a => new { a.CommunityId, a.StartsAt });
@@ -352,6 +356,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithMany()
                 .HasForeignKey(b => b.ActivityId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<KalcerCheckLog>(entity =>
+        {
+            entity.ToTable("kalcer_check_logs");
+            entity.HasKey(l => l.Id);
+            entity.HasIndex(l => new { l.UserId, l.CreatedAt });
+            entity.HasIndex(l => l.ActivityId);
+
+            entity.HasOne(l => l.User)
+                .WithMany()
+                .HasForeignKey(l => l.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(l => l.Activity)
+                .WithMany()
+                .HasForeignKey(l => l.ActivityId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 

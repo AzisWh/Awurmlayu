@@ -28,6 +28,7 @@ import { SegmentedBar, SettingRow } from '../../components/PlayOnPrimitives';
 import { Button } from '../../components/UiPrimitives';
 import { RouteSvgPath } from '../../components/RouteSvgPath';
 import { formatDateTime, formatPace, formatStopwatch } from '../../utils/format';
+import { formatKalcerStamp, getKalcerVerdictPresentation } from '../../utils/kalcer';
 import { formatTierLabel } from '../../utils/ranked';
 
 type TemplateId = 'dark' | 'photo' | 'sticker';
@@ -38,6 +39,8 @@ interface ShareActivityScreenProps {
   route: {
     params: {
       activity: RunningActivityDto;
+      initialPhotoUri?: string | null;
+      initialShowKalcerStamp?: boolean;
     };
   };
 }
@@ -45,13 +48,21 @@ interface ShareActivityScreenProps {
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 export function ShareActivityScreen({ route }: ShareActivityScreenProps) {
-  const { activity } = route.params;
+  const {
+    activity,
+    initialPhotoUri = null,
+    initialShowKalcerStamp,
+  } = route.params;
   const colors = useThemeStore((s) => s.colors);
 
-  const [template, setTemplate] = useState<TemplateId>('dark');
+  const hasKalcer = !!activity.kalcer;
+  const [template, setTemplate] = useState<TemplateId>(initialPhotoUri ? 'photo' : 'dark');
   const [aspect, setAspect] = useState<AspectId>('story');
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoUri, setPhotoUri] = useState<string | null>(initialPhotoUri);
   const [showRoute, setShowRoute] = useState(true);
+  const [showKalcerStamp, setShowKalcerStamp] = useState<boolean>(
+    initialShowKalcerStamp ?? hasKalcer,
+  );
   const [textTone, setTextTone] = useState<TextTone>('light');
   const [exporting, setExporting] = useState<'share' | 'save' | null>(null);
 
@@ -280,6 +291,21 @@ export function ShareActivityScreen({ route }: ShareActivityScreenProps) {
                   </Text>
                 </View>
 
+                {hasKalcer && showKalcerStamp && activity.kalcer ? (
+                  <View style={styles.kalcerStampRow}>
+                    <View style={styles.kalcerStampPill}>
+                      <Ionicons
+                        name={getKalcerVerdictPresentation(activity.kalcer.verdict).icon}
+                        size={11}
+                        color="#181715"
+                      />
+                      <Text style={styles.kalcerStampText}>
+                        {formatKalcerStamp(activity.kalcer)}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+
                 {/* SVG Route Track */}
                 <View style={styles.routeStage}>
                   {showRoute && hasRoute ? (
@@ -401,6 +427,25 @@ export function ShareActivityScreen({ route }: ShareActivityScreenProps) {
             }
           />
 
+          {hasKalcer ? (
+            <SettingRow
+              label="Kalcer stamp"
+              right={
+                <View style={{ width: 170 }}>
+                  <SegmentedBar<'visible' | 'hidden'>
+                    compact
+                    value={showKalcerStamp ? 'visible' : 'hidden'}
+                    onChange={(v) => setShowKalcerStamp(v === 'visible')}
+                    options={[
+                      { value: 'visible', label: 'Visible' },
+                      { value: 'hidden', label: 'Hidden' },
+                    ]}
+                  />
+                </View>
+              }
+            />
+          ) : null}
+
           {hasRoute ? (
             <SettingRow
               label="Route line"
@@ -469,7 +514,7 @@ const styles = StyleSheet.create({
   scroll: {
     padding: 16,
     gap: 16,
-    paddingBottom: 120,
+    paddingBottom: 40,
   },
   previewStage: {
     alignItems: 'center',
@@ -522,6 +567,26 @@ const styles = StyleSheet.create({
     fontSize: 17,
     letterSpacing: 0.4,
     paddingRight: 2,
+  },
+  kalcerStampRow: {
+    flexDirection: 'row',
+    marginTop: 6,
+  },
+  kalcerStampPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FF5A1F',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
+  },
+  kalcerStampText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 10,
+    letterSpacing: 0.4,
+    color: '#181715',
+    fontVariant: ['tabular-nums'],
   },
   routeStage: {
     flex: 1,

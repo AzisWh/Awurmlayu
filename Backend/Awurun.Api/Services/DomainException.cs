@@ -24,3 +24,13 @@ public class UnauthorizedException : Exception
 {
     public UnauthorizedException(string message = "Authentication required.") : base(message) { }
 }
+
+public class TooManyRequestsException : Exception
+{
+    public TooManyRequestsException(string message = "Too many requests. Please try again later.") : base(message) { }
+}
+
+public class ServiceUnavailableException : Exception
+{
+    public ServiceUnavailableException(string message = "This service is temporarily busy. Please try again shortly.") : base(message) { }
+}

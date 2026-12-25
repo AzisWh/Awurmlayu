@@ -255,6 +255,33 @@ namespace Awurun.Api.Migrations
                     b.ToTable("event_registrations", (string)null);
                 });
 
+            modelBuilder.Entity("Awurun.Api.Models.KalcerCheckLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ActivityId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsValid")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityId");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("kalcer_check_logs", (string)null);
+                });
+
             modelBuilder.Entity("Awurun.Api.Models.RecommendedRoute", b =>
                 {
                     b.Property<long>("Id")
@@ -490,6 +517,22 @@ namespace Awurun.Api.Migrations
 
                     b.Property<long?>("EventId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("KalcerCheckCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("KalcerResultJson")
+                        .HasColumnType("longtext")
+                        .HasColumnName("kalcer_result_json");
+
+                    b.Property<int?>("KalcerScore")
+                        .HasColumnType("int");
+
+                    b.Property<string>("KalcerVerdict")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
 
                     b.Property<int>("MovingTimeSeconds")
                         .HasColumnType("int");
@@ -851,6 +894,25 @@ namespace Awurun.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Event");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Awurun.Api.Models.KalcerCheckLog", b =>
+                {
+                    b.HasOne("Awurun.Api.Models.RunningActivity", "Activity")
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Awurun.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Activity");
 
                     b.Navigation("User");
                 });

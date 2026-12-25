@@ -245,7 +245,7 @@ export function RecordRunScreen({ navigation }: Props) {
         currentPosition={recorder.currentPos}
         liveFollow
         edgeToEdge
-        bottomPadding={isRanked ? 340 : 300}
+        bottomPadding={isRanked ? 270 : 230}
       />
 
       {/* Subtle Top & Bottom Legibility Scrims */}
@@ -328,7 +328,7 @@ export function RecordRunScreen({ navigation }: Props) {
       {/* Floating Liquid Glass Telemetry Deck */}
       <View
         pointerEvents="box-none"
-        style={[styles.hudOverlay, { bottom: Math.max(insets.bottom, 12) + 74 }]}
+        style={[styles.hudOverlay, { bottom: Math.max(insets.bottom, 16) }]}
       >
         <GlassSurface
           glassStyle="regular"
@@ -652,6 +652,43 @@ export function RecordRunScreen({ navigation }: Props) {
                   </View>
                 ) : null}
 
+                {/* Optional Post-Run Kalcer Check Card */}
+                <View
+                  style={[
+                    styles.kalcerPromptBox,
+                    { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                  ]}
+                >
+                  <View style={styles.kalcerPromptRow}>
+                    <View
+                      style={[
+                        styles.kalcerPromptIcon,
+                        { backgroundColor: colors.accent },
+                      ]}
+                    >
+                      <Ionicons name="camera-outline" size={18} color={colors.accentFg} />
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[styles.kalcerPromptTitle, { color: colors.ink }]}>
+                        Kalcer or No?
+                      </Text>
+                      <Text style={[styles.kalcerPromptBody, { color: colors.inkMuted }]}>
+                        Take a solo full-body fit check and let AI rate your runner drip.
+                      </Text>
+                    </View>
+                  </View>
+                  <Button
+                    label="Start Kalcer Check"
+                    icon="scan-outline"
+                    variant="primary"
+                    onPress={() => {
+                      const act = savedActivity;
+                      setSavedActivity(null);
+                      navigation.replace('KalcerCamera', { activity: act });
+                    }}
+                  />
+                </View>
+
                 <View style={styles.modalBtns}>
                   <Button
                     label="Done"
@@ -665,7 +702,7 @@ export function RecordRunScreen({ navigation }: Props) {
                   <Button
                     label="Share Run Card"
                     icon="share-outline"
-                    variant="primary"
+                    variant="secondary"
                     onPress={() => {
                       const act = savedActivity;
                       setSavedActivity(null);
@@ -1054,6 +1091,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     marginTop: 4,
+  },
+  kalcerPromptBox: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+  },
+  kalcerPromptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  kalcerPromptIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kalcerPromptTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  kalcerPromptBody: {
+    fontSize: 12,
+    lineHeight: 17,
   },
   resultHeader: {
     flexDirection: 'row',
