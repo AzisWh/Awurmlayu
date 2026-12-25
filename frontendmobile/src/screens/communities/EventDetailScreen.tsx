@@ -200,7 +200,7 @@ export function EventDetailScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   scroll: {
-    paddingBottom: 120,
+    paddingBottom: 40,
   },
   posterWrap: {
     height: 240,

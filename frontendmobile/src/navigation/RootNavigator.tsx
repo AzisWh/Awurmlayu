@@ -178,16 +178,24 @@ function ActivitiesNavigator() {
  * - Inverted fill: #181715 in Light mode, #F4EFE4 in Dark mode
  * - Active item: solid #FF5A1F tile (10px radius) with dark #181715 ink
  */
+const ROOT_TAB_ALLOWED_SCREENS: Record<string, string | undefined> = {
+  HomeTab: 'CommunitiesList',
+  RecordTab: 'RunModeSelect',
+  ActivitiesTab: 'ActivitiesList',
+  ProfileTab: undefined,
+};
+
 function InvertedFloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const colors = useThemeStore((s) => s.colors);
   const insets = useSafeAreaInsets();
 
   const currentTabRoute = state.routes[state.index];
-  const focusedNestedRoute = currentTabRoute
-    ? getFocusedRouteNameFromRoute(currentTabRoute)
-    : undefined;
-  if (focusedNestedRoute === 'RouteFlyover' || focusedNestedRoute === 'KalcerCamera') {
-    return null;
+  if (currentTabRoute && currentTabRoute.name !== 'ProfileTab') {
+    const focusedNestedRoute = getFocusedRouteNameFromRoute(currentTabRoute);
+    const allowedRoot = ROOT_TAB_ALLOWED_SCREENS[currentTabRoute.name];
+    if (focusedNestedRoute !== undefined && focusedNestedRoute !== allowedRoot) {
+      return null;
+    }
   }
 
   return (

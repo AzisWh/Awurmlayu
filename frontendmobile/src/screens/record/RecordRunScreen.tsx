@@ -245,7 +245,7 @@ export function RecordRunScreen({ navigation }: Props) {
         currentPosition={recorder.currentPos}
         liveFollow
         edgeToEdge
-        bottomPadding={isRanked ? 340 : 300}
+        bottomPadding={isRanked ? 270 : 230}
       />
 
       {/* Subtle Top & Bottom Legibility Scrims */}
@@ -328,7 +328,7 @@ export function RecordRunScreen({ navigation }: Props) {
       {/* Floating Liquid Glass Telemetry Deck */}
       <View
         pointerEvents="box-none"
-        style={[styles.hudOverlay, { bottom: Math.max(insets.bottom, 12) + 74 }]}
+        style={[styles.hudOverlay, { bottom: Math.max(insets.bottom, 16) }]}
       >
         <GlassSurface
           glassStyle="regular"

@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
   scroll: {
     padding: 16,
     gap: 12,
-    paddingBottom: 120,
+    paddingBottom: 40,
     flexGrow: 1,
   },
   flatRow: {

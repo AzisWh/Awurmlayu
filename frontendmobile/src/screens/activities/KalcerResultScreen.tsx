@@ -1,13 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
   Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useThemeStore } from '../../stores/useThemeStore';
@@ -15,8 +17,10 @@ import { RADIUS } from '../../theme/tokens';
 import { FONTS, TYPE } from '../../theme/typography';
 import { AppBackdrop } from '../../components/AppBackdrop';
 import { SlantedProgressBar, TrackArcsSvg } from '../../components/PlayOnPrimitives';
+import { PhotoPreviewModal } from '../../components/PhotoPreviewModal';
 import { Button } from '../../components/UiPrimitives';
-import { getKalcerVerdictPresentation } from '../../utils/kalcer';
+import { formatKalcerStamp, getKalcerVerdictPresentation } from '../../utils/kalcer';
+import { getSavedKalcerPhotoUri } from '../../utils/kalcerPhotoStore';
 import type { KalcerResultDto, RunningActivityDto } from '../../types/api';
 
 interface KalcerResultScreenProps {
@@ -55,9 +59,20 @@ export function KalcerResultScreen({ route, navigation }: KalcerResultScreenProp
   const colors = useThemeStore((s) => s.colors);
 
   const presentation = getKalcerVerdictPresentation(kalcerResult.verdict);
+  const [resolvedPhotoUri, setResolvedPhotoUri] = useState<string | null>(
+    () => localPhotoUri ?? getSavedKalcerPhotoUri(activity.id),
+  );
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [displayScore, setDisplayScore] = useState(0);
   const [meterProgress, setMeterProgress] = useState(0);
   const scoreAnim = useRef(new Animated.Value(0)).current;
+
+  useFocusEffect(
+    useCallback(() => {
+      const saved = getSavedKalcerPhotoUri(activity.id);
+      setResolvedPhotoUri(saved ?? localPhotoUri ?? null);
+    }, [activity.id, localPhotoUri]),
+  );
 
   useEffect(() => {
     const target = Math.max(0, Math.min(100, kalcerResult.score));
@@ -180,22 +195,37 @@ export function KalcerResultScreen({ route, navigation }: KalcerResultScreenProp
           </View>
         </View>
 
-        {/* Optional Local Photo Thumbnail Preview */}
-        {localPhotoUri ? (
-          <View
-            style={[
+        {/* Saved Local Outfit Photo Preview (tap to view full screen) */}
+        {resolvedPhotoUri ? (
+          <Pressable
+            onPress={() => {
+              void Haptics.selectionAsync();
+              setPreviewOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Preview full-size outfit photo"
+            style={({ pressed }) => [
               styles.photoBanner,
-              { backgroundColor: colors.surface, borderColor: colors.border },
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.85 : 1,
+              },
             ]}
           >
-            <Image source={{ uri: localPhotoUri }} style={styles.photoThumb} resizeMode="cover" />
+            <Image
+              source={{ uri: resolvedPhotoUri }}
+              style={styles.photoThumb}
+              resizeMode="cover"
+            />
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={[TYPE.headingItem, { color: colors.ink }]}>Photo ready for Share Card</Text>
+              <Text style={[TYPE.headingItem, { color: colors.ink }]}>Saved outfit photo</Text>
               <Text style={[TYPE.bodySmall, { color: colors.inkMuted }]}>
-                Kept only on your phone. Tap below to add the Kalcer Stamp over your shot.
+                Tap to preview full photo. Ready to use on your Share Card.
               </Text>
             </View>
-          </View>
+            <Ionicons name="expand-outline" size={20} color={colors.inkMuted} />
+          </Pressable>
         ) : null}
 
         {/* Detected Gear Breakdown */}
@@ -259,7 +289,7 @@ export function KalcerResultScreen({ route, navigation }: KalcerResultScreenProp
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               navigation.navigate('ShareActivity', {
                 activity: updatedActivity,
-                initialPhotoUri: localPhotoUri,
+                initialPhotoUri: resolvedPhotoUri,
                 initialShowKalcerStamp: true,
               });
             }}
@@ -287,6 +317,14 @@ export function KalcerResultScreen({ route, navigation }: KalcerResultScreenProp
           </View>
         </View>
       </ScrollView>
+
+      <PhotoPreviewModal
+        visible={previewOpen}
+        uri={resolvedPhotoUri}
+        caption={formatKalcerStamp(kalcerResult)}
+        subtitle={activity.title}
+        onClose={() => setPreviewOpen(false)}
+      />
     </AppBackdrop>
   );
 }
@@ -294,7 +332,7 @@ export function KalcerResultScreen({ route, navigation }: KalcerResultScreenProp
 const styles = StyleSheet.create({
   scroll: {
     padding: 16,
-    paddingBottom: 120,
+    paddingBottom: 40,
     gap: 18,
   },
   heroCard: {

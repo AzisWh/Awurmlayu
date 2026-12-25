@@ -13,7 +13,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar';
 import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { ImageManipulator, manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +23,7 @@ import { RADIUS } from '../../theme/tokens';
 import { FONTS, TYPE } from '../../theme/typography';
 import { Button } from '../../components/UiPrimitives';
 import { toFriendlyKalcerError } from '../../utils/kalcer';
+import { saveKalcerPhotoForActivity } from '../../utils/kalcerPhotoStore';
 import type { KalcerResultDto, RunningActivityDto } from '../../types/api';
 
 type TimerOption = 0 | 3 | 5 | 10;
@@ -53,17 +54,70 @@ interface RetryNotice {
   message: string;
 }
 
-async function compressPhotoForUpload(rawUri: string, rawWidth?: number): Promise<string> {
-  const ctx = ImageManipulator.manipulate(rawUri);
-  if (!rawWidth || rawWidth > MAX_UPLOAD_WIDTH) {
-    ctx.resize({ width: MAX_UPLOAD_WIDTH });
+function normalizeFileUri(uri: string): string {
+  if (uri.startsWith('/')) {
+    return `file://${uri}`;
   }
-  const rendered = await ctx.renderAsync();
-  const saved = await rendered.saveAsync({
-    compress: 0.7,
-    format: SaveFormat.JPEG,
-  });
-  return saved.uri;
+  return uri;
+}
+
+async function compressPhotoForUpload(
+  rawUri: string,
+  rawWidth?: number,
+  fallbackBase64?: string | null,
+): Promise<{ uri: string; base64: string | null }> {
+  const safeInput = normalizeFileUri(rawUri);
+
+  // 1. Try modern Expo SDK 58 ImageManipulator API (resize <= 768px + JPEG 0.7 + Base64)
+  try {
+    const ctx = ImageManipulator.manipulate(safeInput);
+    try {
+      if (!rawWidth || rawWidth > MAX_UPLOAD_WIDTH) {
+        ctx.resize({ width: MAX_UPLOAD_WIDTH });
+      }
+      const rendered = await ctx.renderAsync();
+      try {
+        const saved = await rendered.saveAsync({
+          compress: 0.7,
+          format: SaveFormat.JPEG,
+          base64: true,
+        });
+        return {
+          uri: normalizeFileUri(saved.uri),
+          base64: saved.base64 ?? fallbackBase64 ?? null,
+        };
+      } finally {
+        rendered.release();
+      }
+    } finally {
+      ctx.release();
+    }
+  } catch (err) {
+    console.warn('[KalcerCheck] Modern ImageManipulator failed, trying fallback:', err);
+  }
+
+  // 2. Try legacy manipulateAsync fallback
+  try {
+    const actions =
+      !rawWidth || rawWidth > MAX_UPLOAD_WIDTH ? [{ resize: { width: MAX_UPLOAD_WIDTH } }] : [];
+    const saved = await manipulateAsync(safeInput, actions, {
+      compress: 0.7,
+      format: SaveFormat.JPEG,
+      base64: true,
+    });
+    return {
+      uri: normalizeFileUri(saved.uri),
+      base64: saved.base64 ?? fallbackBase64 ?? null,
+    };
+  } catch (err) {
+    console.warn('[KalcerCheck] manipulateAsync failed, using original photo:', err);
+  }
+
+  // 3. Final fallback: send captured/picked photo directly
+  return {
+    uri: safeInput,
+    base64: fallbackBase64 ?? null,
+  };
 }
 
 function SilhouetteGuideOverlay() {
@@ -206,16 +260,16 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
   }, []);
 
   const uploadAndAnalyze = useCallback(
-    async (rawUri: string, rawWidth?: number) => {
+    async (rawUri: string, rawWidth?: number, rawBase64?: string | null) => {
       setRetryNotice(null);
       setCapturedUri(rawUri);
       setScanning(true);
 
       try {
-        const compressedUri = await compressPhotoForUpload(rawUri, rawWidth);
-        setCapturedUri(compressedUri);
+        const prepared = await compressPhotoForUpload(rawUri, rawWidth, rawBase64);
+        setCapturedUri(prepared.uri);
 
-        const response = await kalcerMutation.mutateAsync(compressedUri);
+        const response = await kalcerMutation.mutateAsync(prepared);
 
         if (!response.is_valid || !response.result) {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -236,6 +290,7 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
         }
 
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        const persistedUri = await saveKalcerPhotoForActivity(activity.id, prepared.uri);
         const updatedActivity: RunningActivityDto = {
           ...activity,
           kalcer: response.result,
@@ -244,9 +299,10 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
         navigation.replace('KalcerResult', {
           activity: updatedActivity,
           kalcerResult: response.result,
-          localPhotoUri: compressedUri,
+          localPhotoUri: persistedUri,
         });
       } catch (err) {
+        console.warn('[KalcerCheck] Scan failed:', err);
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         setRetryNotice({
           title: 'Could not scan photo',
@@ -264,7 +320,8 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
     try {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       const photo = await cameraRef.current.takePictureAsync({
-        quality: 0.85,
+        quality: 0.7,
+        base64: true,
       });
       if (!photo?.uri) {
         setRetryNotice({
@@ -273,7 +330,7 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
         });
         return;
       }
-      await uploadAndAnalyze(photo.uri, photo.width);
+      await uploadAndAnalyze(photo.uri, photo.width, photo.base64 ?? null);
     } catch {
       setRetryNotice({
         title: 'Camera issue',
@@ -323,11 +380,16 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
       const picked = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
-        quality: 0.9,
+        quality: 0.7,
+        base64: true,
       });
 
       if (!picked.canceled && picked.assets[0]?.uri) {
-        await uploadAndAnalyze(picked.assets[0].uri, picked.assets[0].width);
+        await uploadAndAnalyze(
+          picked.assets[0].uri,
+          picked.assets[0].width,
+          picked.assets[0].base64 ?? null,
+        );
       }
     } catch {
       setRetryNotice({
@@ -528,6 +590,11 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
                 variant="secondary"
                 onPress={() => void handlePickFromGallery()}
               />
+              <Button
+                label="Back to Run"
+                variant="quiet"
+                onPress={() => navigation.goBack()}
+              />
             </View>
           </View>
         </View>
@@ -656,6 +723,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
+    zIndex: 20,
     paddingHorizontal: 16,
     paddingTop: 8,
     gap: 10,
@@ -775,6 +843,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
+    zIndex: 10,
     backgroundColor: 'rgba(12, 11, 10, 0.72)',
     alignItems: 'center',
     justifyContent: 'center',

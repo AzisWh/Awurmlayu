@@ -196,7 +196,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   let response: Response;
   try {
     response = await execute();
-  } catch {
+  } catch (fetchErr) {
+    console.warn('[API] Fetch error:', method, path, fetchErr);
     throw new ApiError(
       `Cannot reach server at ${cachedApiUrl}. Check Wi-Fi or your ngrok/Cloudflare tunnel URL.`,
       0,

@@ -87,7 +87,8 @@ export function useDeleteActivityMutation() {
 export function useKalcerCheckMutation(activityId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (photoUri: string) => activityService.kalcerCheck(activityId, photoUri),
+    mutationFn: (photo: { uri: string; base64?: string | null }) =>
+      activityService.kalcerCheck(activityId, photo),
     onSuccess: async (response) => {
       if (response.is_valid && response.result) {
         queryClient.setQueryData<RunningActivityDto | undefined>(

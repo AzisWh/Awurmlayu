@@ -110,12 +110,35 @@ export const activityService = {
     await apiRequest(`/api/v1/activities/${activityId}`, { method: 'DELETE' });
   },
 
-  async kalcerCheck(activityId: number, photoUri: string): Promise<KalcerCheckResponse> {
+  async kalcerCheck(
+    activityId: number,
+    photo: { uri: string; base64?: string | null },
+  ): Promise<KalcerCheckResponse> {
+    if (photo.base64) {
+      const res = await apiRequest<ApiResponse<KalcerCheckResponse>>(
+        `/api/v1/activities/${activityId}/kalcer-check`,
+        {
+          method: 'POST',
+          body: {
+            photo_base64: photo.base64,
+            mime_type: 'image/jpeg',
+          },
+        },
+      );
+      return res.data;
+    }
+
+    const cleanUri = photo.uri.startsWith('/') ? `file://${photo.uri}` : photo.uri;
+    const isPng = cleanUri.toLowerCase().endsWith('.png');
+    const isWebp = cleanUri.toLowerCase().endsWith('.webp');
+    const mimeType = isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg';
+    const fileName = isPng ? 'kalcer-fit.png' : isWebp ? 'kalcer-fit.webp' : 'kalcer-fit.jpg';
+
     const fd = new FormData();
     fd.append('photo', {
-      uri: photoUri,
-      name: 'kalcer-fit.jpg',
-      type: 'image/jpeg',
+      uri: cleanUri,
+      name: fileName,
+      type: mimeType,
     } as unknown as Blob);
 
     const res = await apiRequest<ApiResponse<KalcerCheckResponse>>(

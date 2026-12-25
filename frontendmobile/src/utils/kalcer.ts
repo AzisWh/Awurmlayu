@@ -82,5 +82,9 @@ export function toFriendlyKalcerError(err: unknown): string {
     return 'Something went wrong while scanning your photo. Please try again.';
   }
 
-  return "We couldn't finish scanning your photo right now. Check your internet connection and try again.";
+  if (err instanceof Error && /manipulat|camera|image|file|uri|module/i.test(err.message)) {
+    return 'We could not prepare that photo on your phone. Please retake the photo or pick another one from your Gallery.';
+  }
+
+  return "We couldn't finish scanning your photo right now. Please try again in a moment.";
 }

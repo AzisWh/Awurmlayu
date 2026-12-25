@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   scroll: {
     padding: 16,
     gap: 16,
-    paddingBottom: 120,
+    paddingBottom: 40,
   },
   rowBetween: {
     flexDirection: 'row',

@@ -187,7 +187,7 @@ export function RoutePreviewScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   scroll: {
-    paddingBottom: 120,
+    paddingBottom: 40,
   },
   mapHero: {
     height: 300,
