@@ -21,7 +21,7 @@ public static class KalcerScoringService
             return new KalcerScoringOutcome(
                 IsValid: false,
                 InvalidReason: "no_person",
-                FramingFeedback: "We couldn't spot a runner in the photo. Step into the center outline and try again.",
+                FramingFeedback: "Pelari belum terlihat di foto. Coba berdiri di tengah garis panduan lalu foto ulang.",
                 Result: null);
         }
 
@@ -30,7 +30,7 @@ public static class KalcerScoringService
             return new KalcerScoringOutcome(
                 IsValid: false,
                 InvalidReason: "multiple_people",
-                FramingFeedback: "More than one person is in the frame. Kalcer Check is for 1 runner at a time, so take a solo shot in the center.",
+                FramingFeedback: "Terdeteksi lebih dari 1 orang di foto. Kalcer Check khusus untuk 1 pelari saja, coba foto solo di tengah.",
                 Result: null);
         }
 
@@ -38,7 +38,7 @@ public static class KalcerScoringService
         {
             var customHint = SanitizeCopy(analysis.FramingFeedback);
             var feedback = string.IsNullOrWhiteSpace(customHint)
-                ? "We can't see your full outfit from head to shoes. Step back a bit so your whole body fits inside the outline."
+                ? "Outfit dari kepala sampai sepatu belum terlihat penuh. Coba mundur sedikit supaya seluruh badan masuk garis panduan."
                 : customHint;
 
             return new KalcerScoringOutcome(
@@ -139,9 +139,9 @@ public static class KalcerScoringService
         {
             roast = verdict switch
             {
-                "kalcer" => "Proper race-day kit from head to toe, ready for the Sunday morning crowd.",
-                "almost_kalcer" => "Solid running rotation with room for one more standout accessory.",
-                _ => "Zero hype gear, 100% pure mlayu energy on the asphalt."
+                "kalcer" => "Outfit race-day lengkap dari kepala sampai sepatu, siap jadi sorotan di Car Free Day.",
+                "almost_kalcer" => "Setelan lari sudah rapi dan niat, tinggal tambah satu aksesori biar makin kalcer.",
+                _ => "Nol gaya kalcer, seratus persen niat mlayu di aspal."
             };
         }
 
@@ -149,8 +149,8 @@ public static class KalcerScoringService
         if (string.IsNullOrWhiteSpace(tip))
         {
             tip = verdict == "kalcer"
-                ? "Keep the color coordination sharp and rotate in a racing singlet for peak look."
-                : "Try adding sport sunglasses or a lightweight running singlet to boost your Kalcer score.";
+                ? "Pertahankan padu padan warna dan coba rotasi singlet balap biar makin maksimal."
+                : "Coba tambah kacamata lari atau singlet tipis supaya skor Kalcer langsung naik.";
         }
 
         var result = new KalcerResultDto(

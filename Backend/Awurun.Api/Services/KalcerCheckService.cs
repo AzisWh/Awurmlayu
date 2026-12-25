@@ -35,14 +35,6 @@ public class KalcerCheckService(
         IFormFile? photo,
         CancellationToken ct = default)
     {
-        var activity = await db.RunningActivities.FirstOrDefaultAsync(a => a.Id == activityId, ct)
-            ?? throw new NotFoundException("We couldn't find that run.");
-
-        if (activity.UserId != actor.Id && !actor.IsSuperAdmin)
-        {
-            throw new ForbiddenException("You can only run Kalcer Check on your own runs.");
-        }
-
         if (photo is null || photo.Length <= 0)
         {
             throw new DomainException("Please take or choose a photo first.", "photo");
@@ -55,7 +47,91 @@ public class KalcerCheckService(
                 "photo");
         }
 
-        var normalizedMime = NormalizeMimeType(photo.ContentType, photo.FileName);
+        byte[] imageBytes;
+        using (var ms = new MemoryStream((int)Math.Min(photo.Length, MaxPhotoBytes)))
+        {
+            await using var stream = photo.OpenReadStream();
+            await stream.CopyToAsync(ms, ct);
+            imageBytes = ms.ToArray();
+        }
+
+        return await CheckActivityPhotoBytesAsync(
+            actor,
+            activityId,
+            imageBytes,
+            photo.ContentType,
+            photo.FileName,
+            ct);
+    }
+
+    public async Task<KalcerCheckResponse> CheckActivityPhotoBase64Async(
+        User actor,
+        long activityId,
+        KalcerCheckBase64Request? req,
+        CancellationToken ct = default)
+    {
+        if (req is null || string.IsNullOrWhiteSpace(req.PhotoBase64))
+        {
+            throw new DomainException("Please take or choose a photo first.", "photo");
+        }
+
+        var raw = req.PhotoBase64.Trim();
+        var commaIdx = raw.IndexOf(',');
+        if (raw.StartsWith("data:", StringComparison.OrdinalIgnoreCase) && commaIdx > 0)
+        {
+            raw = raw[(commaIdx + 1)..];
+        }
+
+        byte[] imageBytes;
+        try
+        {
+            imageBytes = Convert.FromBase64String(raw);
+        }
+        catch (FormatException)
+        {
+            throw new DomainException(
+                "We couldn't read that photo properly. Please retake the photo and try again.",
+                "photo");
+        }
+
+        return await CheckActivityPhotoBytesAsync(
+            actor,
+            activityId,
+            imageBytes,
+            req.MimeType ?? "image/jpeg",
+            "kalcer-fit.jpg",
+            ct);
+    }
+
+    private async Task<KalcerCheckResponse> CheckActivityPhotoBytesAsync(
+        User actor,
+        long activityId,
+        byte[] imageBytes,
+        string? contentType,
+        string? fileName,
+        CancellationToken ct)
+    {
+        var activity = await db.RunningActivities.FirstOrDefaultAsync(a => a.Id == activityId, ct)
+            ?? throw new NotFoundException("We couldn't find that run.");
+
+        if (activity.UserId != actor.Id && !actor.IsSuperAdmin)
+        {
+            throw new ForbiddenException("You can only run Kalcer Check on your own runs.");
+        }
+
+        if (imageBytes.Length == 0)
+        {
+            throw new DomainException("Please take or choose a photo first.", "photo");
+        }
+
+        if (imageBytes.Length > MaxPhotoBytes)
+        {
+            throw new DomainException(
+                "That photo is too large. Please pick a smaller image or take a new photo with the camera.",
+                "photo");
+        }
+
+        var normalizedMime = NormalizeMimeType(contentType, fileName);
         if (normalizedMime is null)
         {
             throw new DomainException(
@@ -90,22 +166,6 @@ public class KalcerCheckService(
         {
             throw new TooManyRequestsException(
                 "You've reached today's photo scan limit. Come back tomorrow and try again.");
-        }
-
-        // Read photo strictly in memory (never write user photos to server disk)
-        byte[] imageBytes;
-        using (var ms = new MemoryStream((int)Math.Min(photo.Length, MaxPhotoBytes)))
-        {
-            await using var stream = photo.OpenReadStream();
-            await stream.CopyToAsync(ms, ct);
-            imageBytes = ms.ToArray();
-        }
-
-        if (imageBytes.Length == 0 || imageBytes.Length > MaxPhotoBytes)
-        {
-            throw new DomainException(
-                "That photo could not be read or is too large. Please try taking another photo.",
-                "photo");
         }
 
         // Detect actual format from header bytes when possible to protect against spoofed extensions
