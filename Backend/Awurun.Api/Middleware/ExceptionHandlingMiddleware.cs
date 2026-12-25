@@ -34,6 +34,14 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
         {
             await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
         }
+        catch (TooManyRequestsException ex)
+        {
+            await WriteErrorAsync(context, StatusCodes.Status429TooManyRequests, ex.Message);
+        }
+        catch (ServiceUnavailableException ex)
+        {
+            await WriteErrorAsync(context, StatusCodes.Status503ServiceUnavailable, ex.Message);
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled exception while processing {Method} {Path}", context.Request.Method, context.Request.Path);

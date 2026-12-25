@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Awurun.Api.Data;
 using Awurun.Api.DTOs;
+using Awurun.Api.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -14,6 +15,8 @@ namespace Awurun.Tests;
 public class TestAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
+
+    public FakeGeminiVisionClient GeminiMock { get; } = new();
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -37,6 +40,13 @@ public class TestAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
             {
                 options.UseSqlite(_connection);
             });
+
+            var geminiDescriptors = services.Where(d => d.ServiceType == typeof(IGeminiVisionClient)).ToList();
+            foreach (var d in geminiDescriptors)
+            {
+                services.Remove(d);
+            }
+            services.AddSingleton<IGeminiVisionClient>(GeminiMock);
         });
     }
 

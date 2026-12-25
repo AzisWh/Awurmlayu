@@ -15,7 +15,8 @@ namespace Awurun.Api.Controllers;
 public class ActivitiesController(
     AppDbContext db,
     AuthorizationService auth,
-    RunningActivityService activityService) : ControllerBase
+    RunningActivityService activityService,
+    KalcerCheckService kalcerCheckService) : ControllerBase
 {
     [HttpGet("activities")]
     public async Task<ActionResult<PaginatedResponse<RunningActivityDto>>> Index(
@@ -108,6 +109,22 @@ public class ActivitiesController(
         return StatusCode(
             StatusCodes.Status201Created,
             ApiResult.Ok(RunningActivityService.ToDto(imported, includeRoutePoints: true, rankedResult), "GPX activity imported."));
+    }
+
+    [HttpPost("activities/{id:long}/kalcer-check")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(3 * 1024 * 1024)]
+    public async Task<ActionResult<ApiResponse<KalcerCheckResponse>>> KalcerCheck(
+        long id,
+        [FromForm] KalcerCheckFormRequest req,
+        CancellationToken ct)
+    {
+        var user = HttpContext.GetCurrentUser();
+        var result = await kalcerCheckService.CheckActivityPhotoAsync(user, id, req.Photo, ct);
+        var message = result.IsValid
+            ? "Kalcer Check completed."
+            : (result.FramingFeedback ?? "Please retake your photo inside the outline.");
+        return Ok(ApiResult.Ok(result, message));
     }
 
     [HttpPatch("activities/{id:long}/link")]
