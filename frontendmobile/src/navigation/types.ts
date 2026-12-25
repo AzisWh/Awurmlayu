@@ -37,6 +37,9 @@ export type ActivitiesStackParamList = {
     activityId: number;
     activityTitle: string;
   };
+  RouteFlyover: {
+    activity: RunningActivityDto;
+  };
   ShareActivity: {
     activity: RunningActivityDto;
   };

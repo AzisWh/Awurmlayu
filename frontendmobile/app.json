@@ -2,7 +2,7 @@
   "expo": {
     "name": "playon-app dev",
     "slug": "playon-app-dev",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "splash": {
@@ -14,7 +14,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.playon.dev",
-      "buildNumber": "3",
+      "buildNumber": "5",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "playon-app dev uses your location while you record a run to calculate distance, pace, and draw your route on the map.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "playon-app dev uses background location while a run is active so your GPS route stays accurate even when your screen is locked or you switch to another app.",
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "com.playon.dev",
-      "versionCode": 3,
+      "versionCode": 5,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
