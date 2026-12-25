@@ -123,6 +123,16 @@ export function RecordRunScreen({ navigation }: Props) {
     setSaveModalOpen(true);
   };
 
+  useEffect(() => {
+    if (recorder.pendingFinishPrompt && recorder.status !== 'idle') {
+      recorder.setPendingFinishPrompt(false);
+      openFinishModal();
+    } else if (recorder.pendingFinishPrompt && recorder.status === 'idle') {
+      recorder.setPendingFinishPrompt(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recorder.pendingFinishPrompt, recorder.status]);
+
   const confirmDiscard = () => {
     Alert.alert('Discard this run?', 'Recorded GPS points and timer will be cleared.', [
       { text: 'Keep recording', style: 'cancel' },

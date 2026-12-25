@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["PlayonLiveActivityModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.playonliveactivity.PlayonLiveActivityModule"]
+  }
+}

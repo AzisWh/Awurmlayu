@@ -1,9 +1,10 @@
-import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   NavigationContainer,
   DefaultTheme,
   DarkTheme,
+  createNavigationContainerRef,
   getFocusedRouteNameFromRoute,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -16,6 +17,13 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useThemeStore } from '../stores/useThemeStore';
+import { buildLiveRunPayload, useRunRecorderStore } from '../stores/useRunRecorderStore';
+import { loadActiveRunDraft } from '../utils/activeRunDraft';
+import {
+  endRunActivity,
+  subscribeRunActivityActions,
+  updateRunActivity,
+} from '../services/liveRunActivity';
 import { RADIUS } from '../theme/tokens';
 import { FONTS, TYPE } from '../theme/typography';
 import { LoginScreen } from '../screens/auth/LoginScreen';
@@ -47,6 +55,25 @@ const CommunitiesStack = createNativeStackNavigator<CommunitiesStackParamList>()
 const RecordStack = createNativeStackNavigator<RecordStackParamList>();
 const ActivitiesStack = createNativeStackNavigator<ActivitiesStackParamList>();
 const Tabs = createBottomTabNavigator<MainTabParamList>();
+const navigationRef = createNavigationContainerRef<MainTabParamList>();
+
+function navigateToActiveRun(openFinishPrompt: boolean): void {
+  if (openFinishPrompt) {
+    useRunRecorderStore.getState().setPendingFinishPrompt(true);
+  }
+  if (!navigationRef.isReady()) return;
+  (navigationRef.navigate as unknown as (tab: string, params?: object) => void)('RecordTab', {
+    screen: 'RecordRun',
+  });
+}
+
+function handlePlayonDeepLink(rawUrl: string | null): void {
+  if (!rawUrl) return;
+  const lower = rawUrl.toLowerCase();
+  if (!lower.includes('record-run')) return;
+  const wantsFinish = lower.includes('action=finish');
+  navigateToActiveRun(wantsFinish);
+}
 
 function usePlayOnHeaderOptions() {
   const colors = useThemeStore((s) => s.colors);
@@ -314,6 +341,45 @@ export function RootNavigator() {
   const mode = useThemeStore((s) => s.mode);
   const colors = useThemeStore((s) => s.colors);
 
+  // Restore active run draft OR clean up orphaned Dynamic Island / Live Activity on startup
+  useEffect(() => {
+    if (!hydrated) return;
+    const store = useRunRecorderStore.getState();
+    const draft = loadActiveRunDraft();
+    if (draft && store.status === 'idle') {
+      store.hydrateFromDraft(draft);
+      void updateRunActivity(buildLiveRunPayload(useRunRecorderStore.getState()));
+    } else if (!draft && store.status === 'idle') {
+      void endRunActivity();
+    }
+  }, [hydrated]);
+
+  // Listen to background Pause/Resume & Finish intents from iOS Live Activity / Android Notification
+  useEffect(() => {
+    const unsubscribe = subscribeRunActivityActions((action) => {
+      if (action === 'toggle_pause') {
+        useRunRecorderStore.getState().togglePause();
+      } else if (action === 'finish') {
+        navigateToActiveRun(true);
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  // Handle playon://record-run and playon://record-run?action=finish deep links
+  useEffect(() => {
+    if (!hydrated || !user) return;
+    void Linking.getInitialURL().then((url) => {
+      if (url) {
+        setTimeout(() => handlePlayonDeepLink(url), 150);
+      }
+    });
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      handlePlayonDeepLink(url);
+    });
+    return () => sub.remove();
+  }, [hydrated, user]);
+
   const navTheme = {
     ...(mode === 'dark' ? DarkTheme : DefaultTheme),
     colors: {
@@ -342,7 +408,7 @@ export function RootNavigator() {
   }
 
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer ref={navigationRef} theme={navTheme}>
       {user ? (
         <MainTabs />
       ) : (

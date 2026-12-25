@@ -2,6 +2,7 @@
   "expo": {
     "name": "playon-app dev",
     "slug": "playon-app-dev",
+    "scheme": "playon",
     "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -37,7 +38,9 @@
         "ACCESS_FINE_LOCATION",
         "ACCESS_BACKGROUND_LOCATION",
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION"
+        "FOREGROUND_SERVICE_LOCATION",
+        "POST_NOTIFICATIONS",
+        "POST_PROMOTED_NOTIFICATIONS"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#F8F6F1",
@@ -100,7 +103,8 @@
             "usesCleartextTraffic": true
           }
         }
-      ]
+      ],
+      "./plugins/withPlayonLiveActivity"
     ]
   }
 }
