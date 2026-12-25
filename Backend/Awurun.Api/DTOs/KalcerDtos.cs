@@ -34,3 +34,8 @@ public class KalcerCheckFormRequest
     [Required, FromForm(Name = "photo")]
     public IFormFile Photo { get; set; } = null!;
 }
+
+public record KalcerCheckBase64Request(
+    string PhotoBase64,
+    string? MimeType = "image/jpeg"
+);

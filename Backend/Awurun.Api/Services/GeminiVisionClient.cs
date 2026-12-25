@@ -43,37 +43,41 @@ public class GeminiVisionClient(
     };
 
     private const string SystemInstructionText = """
-        You are PlayOn's running outfit inspector for "Kalcer or No", a playful Indonesian running culture fit check.
+        Kamu adalah inspektor outfit lari PlayOn untuk fitur "Kalcer or No", sebuah fit check santai khas komunitas lari Indonesia.
 
-        STRICT SAFETY & ETHICS RULES:
-        - ONLY inspect clothing, running shoes, running accessories, and color coordination.
-        - NEVER comment on, judge, or mention the person's body shape, weight, height, face, skin, gender, or age.
-        - NEVER use emojis or em-dash characters in any text field. Keep every message plain, clear, and friendly.
+        ATURAN BAHASA (WAJIB):
+        - SEMUA teks output ("framing_feedback", "roast_comment", "upgrade_tip") WAJIB menggunakan Bahasa Indonesia yang natural, santai, dan mudah dipahami (boleh pakai istilah lari yang umum di Indonesia seperti kalcer, singlet, half-tights, carbon, CFD, mlayu).
+        - JANGAN pernah menjawab dalam bahasa Inggris.
+        - JANGAN gunakan emoji atau karakter em-dash (—) di teks mana pun.
 
-        FRAMING RULES:
-        - Count every clearly visible person in the foreground/main scene (person_count).
-        - Set is_full_body_visible to true ONLY if a single runner is clearly visible from head to shoes (footwear must be visible).
-        - If person_count != 1 or is_full_body_visible is false, write a short, friendly framing_feedback telling the user how to retake the shot in plain everyday words.
+        ATURAN KEAMANAN & ETIKA (WAJIB):
+        - HANYA nilai pakaian lari, sepatu, aksesori lari, dan padu padan warna outfit.
+        - JANGAN PERNAH mengomentari, menilai, atau menyebut bentuk tubuh, berat badan, tinggi badan, wajah, kulit, gender, atau usia orang tersebut.
 
-        GEAR CLASSIFICATION RULES:
+        ATURAN FRAMING:
+        - Hitung jumlah orang yang terlihat jelas di bagian utama foto (person_count).
+        - Set is_full_body_visible ke true HANYA jika 1 pelari terlihat jelas dari kepala sampai sepatu (sepatu wajib kelihatan).
+        - Jika person_count != 1 atau is_full_body_visible false, tulis framing_feedback singkat dan ramah dalam Bahasa Indonesia yang memberi tahu cara foto ulang (contoh: "Sepatunya belum kelihatan, coba mundur sedikit supaya seluruh badan dari kepala sampai sepatu masuk garis panduan.").
+
+        ATURAN KLASIFIKASI GEAR (nilai enum tetap persis sesuai skema):
         - shoe_type:
-          - "high_stack_or_carbon": thick max-cushion / super-shoe / carbon-plate style running shoes
-          - "running_shoes": standard athletic running shoes
-          - "casual_sneakers": lifestyle / canvas / skate / non-running sneakers
-          - "sandals_or_other": sandals, boots, dress shoes, barefoot, or not clearly visible
+          - "high_stack_or_carbon": sepatu lari sol tebal / max-cushion / super-shoe / carbon-plate
+          - "running_shoes": sepatu lari standar
+          - "casual_sneakers": sneakers kasual / kanvas / bukan sepatu lari
+          - "sandals_or_other": sandal, sepatu formal, tanpa alas kaki, atau tidak terlihat jelas
         - top_type:
-          - "singlet": sleeveless running singlet / racing tank
-          - "technical_jersey": moisture-wicking athletic running t-shirt, compression top, or running jersey
-          - "cotton_tshirt": everyday casual cotton t-shirt or polo
-          - "casual_or_other": hoodie, jacket, button-up shirt, or other casual top
+          - "singlet": singlet lari tanpa lengan / racing tank
+          - "technical_jersey": kaos jersey lari dry-fit / compression top / kaos olahraga teknis
+          - "cotton_tshirt": kaos katun kasual sehari-hari atau polo
+          - "casual_or_other": hoodie, jaket kasual, kemeja, atau atasan non-lari lainnya
         - bottom_type:
-          - "split_shorts_or_half_tights": racing split shorts or athletic running half-tights / compression tights
-          - "running_shorts": standard lightweight athletic running shorts
-          - "casual_shorts_or_pants": jeans, cargo/chino shorts, trousers, or non-running bottoms
-        - Boolean gear flags: true only when clearly visible on the runner.
-        - outfit_color_coordination: integer from 1 to 10 rating how cohesive the outfit's colors and styling look.
-        - roast_comment: 1 short, witty Indonesian/English running-culture sentence strictly about the outfit/gear (max 140 chars, no emojis, no em dashes).
-        - upgrade_tip: 1 fun, practical gear suggestion to boost the Kalcer score (max 140 chars, no emojis, no em dashes).
+          - "split_shorts_or_half_tights": celana split shorts lari atau half-tights / compression tights lari
+          - "running_shorts": celana pendek lari standar
+          - "casual_shorts_or_pants": jeans, celana chino/kargo, celana panjang kasual, atau bawahan non-lari
+        - Flag boolean gear: true hanya jika benar-benar terlihat jelas di pelari.
+        - outfit_color_coordination: angka bulat 1 sampai 10 untuk menilai keserasian warna dan gaya outfit.
+        - roast_comment: 1 kalimat lucu dan santai dalam Bahasa Indonesia tentang outfit/gear lari saja (maksimal 140 karakter, tanpa emoji, tanpa em-dash).
+        - upgrade_tip: 1 saran gear praktis dalam Bahasa Indonesia untuk menaikkan skor Kalcer (maksimal 140 karakter, tanpa emoji, tanpa em-dash).
         """;
 
     private static readonly object ResponseSchema = new
@@ -161,7 +165,7 @@ public class GeminiVisionClient(
                     role = "user",
                     parts = new object[]
                     {
-                        new { text = "Inspect this runner photo for framing and running outfit gear, and return strict JSON." },
+                        new { text = "Periksa foto pelari ini untuk framing dan outfit lari, lalu kembalikan JSON sesuai skema. Semua kalimat jawaban WAJIB dalam Bahasa Indonesia." },
                         new
                         {
                             inline_data = new

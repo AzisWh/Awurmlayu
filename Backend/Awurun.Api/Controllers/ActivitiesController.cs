@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Awurun.Api.Data;
 using Awurun.Api.DTOs;
 using Awurun.Api.Middleware;
@@ -112,15 +113,42 @@ public class ActivitiesController(
     }
 
     [HttpPost("activities/{id:long}/kalcer-check")]
-    [Consumes("multipart/form-data")]
-    [RequestSizeLimit(3 * 1024 * 1024)]
+    [RequestSizeLimit(4 * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<KalcerCheckResponse>>> KalcerCheck(
         long id,
-        [FromForm] KalcerCheckFormRequest req,
         CancellationToken ct)
     {
         var user = HttpContext.GetCurrentUser();
-        var result = await kalcerCheckService.CheckActivityPhotoAsync(user, id, req.Photo, ct);
+        KalcerCheckResponse result;
+
+        if (Request.HasFormContentType)
+        {
+            var form = await Request.ReadFormAsync(ct);
+            var photo = form.Files.GetFile("photo") ?? form.Files.FirstOrDefault();
+            result = await kalcerCheckService.CheckActivityPhotoAsync(user, id, photo, ct);
+        }
+        else
+        {
+            KalcerCheckBase64Request? jsonReq = null;
+            try
+            {
+                jsonReq = await JsonSerializer.DeserializeAsync<KalcerCheckBase64Request>(
+                    Request.Body,
+                    new JsonSerializerOptions
+                    {
+                        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+                        PropertyNameCaseInsensitive = true
+                    },
+                    ct);
+            }
+            catch
+            {
+                throw new DomainException("Please take or choose a photo first.", "photo");
+            }
+
+            result = await kalcerCheckService.CheckActivityPhotoBase64Async(user, id, jsonReq, ct);
+        }
+
         var message = result.IsValid
             ? "Kalcer Check completed."
             : (result.FramingFeedback ?? "Please retake your photo inside the outline.");
