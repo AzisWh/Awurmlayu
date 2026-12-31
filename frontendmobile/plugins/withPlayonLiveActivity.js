@@ -9,8 +9,14 @@ const {
 const EXTENSION_NAME = 'PlayonLiveActivityExtension';
 const EXTENSION_BUNDLE_SUFFIX = 'LiveActivity';
 const EXTENSION_DEPLOYMENT_TARGET = '17.0';
+const EXTENSION_FONT_FILES = [
+  'ArchivoExtraCondensed-BlackItalic.ttf',
+  'ArchivoExtraCondensed-ExtraBoldItalic.ttf',
+  'Archivo-SemiBold.ttf',
+];
 
-function buildExtensionInfoPlist(marketingVersion, buildNumber) {
+function buildExtensionInfoPlist(marketingVersion, buildNumber, fontFiles) {
+  const fontEntries = fontFiles.map((f) => `    <string>${f}</string>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -33,6 +39,10 @@ function buildExtensionInfoPlist(marketingVersion, buildNumber) {
   <string>${marketingVersion}</string>
   <key>CFBundleVersion</key>
   <string>${buildNumber}</string>
+  <key>UIAppFonts</key>
+  <array>
+${fontEntries}
+  </array>
   <key>NSExtension</key>
   <dict>
     <key>NSExtensionPointIdentifier</key>
@@ -45,6 +55,7 @@ function buildExtensionInfoPlist(marketingVersion, buildNumber) {
 
 function copyWidgetExtensionSources(projectRoot, iosPlatformRoot, marketingVersion, buildNumber) {
   const moduleIosDir = path.join(projectRoot, 'modules', 'playon-live-activity', 'ios');
+  const fontsSourceDir = path.join(projectRoot, 'assets', 'fonts');
   const destDir = path.join(iosPlatformRoot, EXTENSION_NAME);
   fs.mkdirSync(destDir, { recursive: true });
 
@@ -55,23 +66,33 @@ function copyWidgetExtensionSources(projectRoot, iosPlatformRoot, marketingVersi
     path.join(moduleIosDir, 'Widget', 'PlayonLiveActivityBundle.swift'),
   ];
 
-  const copiedFileNames = [];
+  const copiedSwiftNames = [];
   for (const src of filesToCopy) {
     if (!fs.existsSync(src)) {
       throw new Error(`[withPlayonLiveActivity] Missing required Swift file: ${src}`);
     }
     const base = path.basename(src);
     fs.copyFileSync(src, path.join(destDir, base));
-    copiedFileNames.push(base);
+    copiedSwiftNames.push(base);
+  }
+
+  const copiedFontNames = [];
+  for (const fontFile of EXTENSION_FONT_FILES) {
+    const src = path.join(fontsSourceDir, fontFile);
+    if (!fs.existsSync(src)) {
+      throw new Error(`[withPlayonLiveActivity] Missing required font file: ${src}`);
+    }
+    fs.copyFileSync(src, path.join(destDir, fontFile));
+    copiedFontNames.push(fontFile);
   }
 
   fs.writeFileSync(
     path.join(destDir, 'Info.plist'),
-    buildExtensionInfoPlist(marketingVersion, buildNumber),
+    buildExtensionInfoPlist(marketingVersion, buildNumber, copiedFontNames),
     'utf8',
   );
 
-  return copiedFileNames;
+  return { swiftFileNames: copiedSwiftNames, fontFileNames: copiedFontNames };
 }
 
 function withLiveActivityInfoPlist(config) {
@@ -92,7 +113,7 @@ function withLiveActivityWidgetTarget(config) {
     const marketingVersion = cfg.version || '1.0.3';
     const buildNumber = cfg.ios?.buildNumber || '1';
 
-    const swiftFileNames = copyWidgetExtensionSources(
+    const { swiftFileNames, fontFileNames } = copyWidgetExtensionSources(
       projectRoot,
       iosRoot,
       marketingVersion,
@@ -127,20 +148,25 @@ function withLiveActivityWidgetTarget(config) {
       extensionBundleId,
     );
 
-    // Create PBXGroup for extension source files and attach to main project group
-    const extGroupFiles = [...swiftFileNames, 'Info.plist'];
+    // Create PBXGroup for extension source & font files and attach to main project group
+    const extGroupFiles = [...swiftFileNames, ...fontFileNames, 'Info.plist'];
     const extGroup = xcodeProject.addPbxGroup(extGroupFiles, EXTENSION_NAME, EXTENSION_NAME);
     const mainGroupId = xcodeProject.getFirstProject().firstProject.mainGroup;
     xcodeProject.addToPbxGroup(extGroup.uuid, mainGroupId);
 
-    // Add build phases to the Widget Extension target
+    // Add build phases to the Widget Extension target (including bundled Archivo TTF fonts!)
     xcodeProject.addBuildPhase(
       swiftFileNames,
       'PBXSourcesBuildPhase',
       'Sources',
       extTarget.uuid,
     );
-    xcodeProject.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', extTarget.uuid);
+    xcodeProject.addBuildPhase(
+      fontFileNames,
+      'PBXResourcesBuildPhase',
+      'Resources',
+      extTarget.uuid,
+    );
     xcodeProject.addBuildPhase(
       ['WidgetKit.framework', 'SwiftUI.framework', 'ActivityKit.framework', 'AppIntents.framework'],
       'PBXFrameworksBuildPhase',
