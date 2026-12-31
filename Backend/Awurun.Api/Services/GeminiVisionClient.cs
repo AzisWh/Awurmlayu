@@ -7,7 +7,7 @@ namespace Awurun.Api.Services;
 
 public record GeminiKalcerAnalysis(
     [property: JsonPropertyName("person_count")] int PersonCount,
-    [property: JsonPropertyName("is_full_body_visible")] bool IsFullBodyVisible,
+    [property: JsonPropertyName("is_outfit_visible")] bool IsOutfitVisible,
     [property: JsonPropertyName("framing_feedback")] string FramingFeedback,
     [property: JsonPropertyName("shoe_type")] string ShoeType,
     [property: JsonPropertyName("top_type")] string TopType,
@@ -54,30 +54,37 @@ public class GeminiVisionClient(
         - HANYA nilai pakaian lari, sepatu, aksesori lari, dan padu padan warna outfit.
         - JANGAN PERNAH mengomentari, menilai, atau menyebut bentuk tubuh, berat badan, tinggi badan, wajah, kulit, gender, atau usia orang tersebut.
 
-        ATURAN FRAMING:
-        - Hitung jumlah orang yang terlihat jelas di bagian utama foto (person_count).
-        - Set is_full_body_visible ke true HANYA jika 1 pelari terlihat jelas dari kepala sampai sepatu (sepatu wajib kelihatan).
-        - Jika person_count != 1 atau is_full_body_visible false, tulis framing_feedback singkat dan ramah dalam Bahasa Indonesia yang memberi tahu cara foto ulang (contoh: "Sepatunya belum kelihatan, coba mundur sedikit supaya seluruh badan dari kepala sampai sepatu masuk garis panduan.").
+        ATURAN FRAMING (SUPER FLEKSIBEL, LANGSUNG NILAI APA YANG TERLIHAT):
+        - User mengambil foto biasa seperti foto pada umumnya. TIDAK PERLU foto dari jauh, TIDAK PERLU full body, TIDAK PERLU kelihatan kepala, dan TIDAK PERLU kelihatan sepatu.
+        - Foto boleh hanya memperlihatkan badan / atasan saja (misal selfie torso/setengah badan), badan sampai celana tanpa sepatu, badan sampai sepatu tanpa kepala, mirror selfie, atau full body. Langsung nilai apapun outfit dan gear yang tertangkap di kamera.
+        - Jika ada orang lain di latar belakang (misal CFD/event lari), abaikan mereka dan fokus nilai outfit pelari utama yang paling depan atau di tengah foto.
+        - Set is_outfit_visible ke true selama ADA bagian tubuh/baju/celana/sepatu/aksesori lari yang terlihat di foto (sekecil apa pun, misalnya hanya kaos/singlet di badan saja).
+        - Set is_outfit_visible ke false HANYA jika foto benar-benar tidak menampilkan orang maupun pakaian/gear lari sama sekali (misalnya foto aspal kosong, tembok, meja, pemandangan, atau foto gelap/blur total tanpa outfit).
+        - Jika is_outfit_visible false, tulis framing_feedback singkat dan ramah dalam Bahasa Indonesia (contoh: "Outfit lari belum terlihat di foto. Coba arahkan kamera ke baju atau outfit lari kamu lalu foto ulang.").
 
         ATURAN KLASIFIKASI GEAR (nilai enum tetap persis sesuai skema):
+        - PENTING: Jika bagian tertentu (sepatu, atasan, atau bawahan) memang tidak masuk frame foto, WAJIB pilih "not_visible". JANGAN pernah menganggap bagian yang terpotong sebagai "casual_sneakers", "sandals_or_other", atau "casual_shorts_or_pants", dan JANGAN kurangi penilaian hanya karena sepatu atau kepala tidak difoto.
         - shoe_type:
           - "high_stack_or_carbon": sepatu lari sol tebal / max-cushion / super-shoe / carbon-plate
           - "running_shoes": sepatu lari standar
-          - "casual_sneakers": sneakers kasual / kanvas / bukan sepatu lari
-          - "sandals_or_other": sandal, sepatu formal, tanpa alas kaki, atau tidak terlihat jelas
+          - "casual_sneakers": sneakers kasual / kanvas / bukan sepatu lari (hanya jika sepatu terlihat)
+          - "sandals_or_other": sandal, sepatu formal, atau tanpa alas kaki (hanya jika kaki/sepatu terlihat)
+          - "not_visible": sepatu atau kaki tidak masuk frame foto
         - top_type:
           - "singlet": singlet lari tanpa lengan / racing tank
           - "technical_jersey": kaos jersey lari dry-fit / compression top / kaos olahraga teknis
           - "cotton_tshirt": kaos katun kasual sehari-hari atau polo
           - "casual_or_other": hoodie, jaket kasual, kemeja, atau atasan non-lari lainnya
+          - "not_visible": bagian atasan/badan tidak masuk frame foto
         - bottom_type:
           - "split_shorts_or_half_tights": celana split shorts lari atau half-tights / compression tights lari
           - "running_shorts": celana pendek lari standar
           - "casual_shorts_or_pants": jeans, celana chino/kargo, celana panjang kasual, atau bawahan non-lari
-        - Flag boolean gear: true hanya jika benar-benar terlihat jelas di pelari.
-        - outfit_color_coordination: angka bulat 1 sampai 10 untuk menilai keserasian warna dan gaya outfit.
-        - roast_comment: 1 kalimat lucu dan santai dalam Bahasa Indonesia tentang outfit/gear lari saja (maksimal 140 karakter, tanpa emoji, tanpa em-dash).
-        - upgrade_tip: 1 saran gear praktis dalam Bahasa Indonesia untuk menaikkan skor Kalcer (maksimal 140 karakter, tanpa emoji, tanpa em-dash).
+          - "not_visible": bagian celana/bawahan tidak masuk frame foto
+        - Flag boolean gear: true hanya jika benar-benar terlihat jelas di pelari utama.
+        - outfit_color_coordination: angka bulat 1 sampai 10 untuk menilai keserasian warna dan gaya dari outfit yang terlihat di foto saja.
+        - roast_comment: 1 kalimat lucu dan santai dalam Bahasa Indonesia tentang outfit/gear yang terlihat di foto saja (maksimal 140 karakter, tanpa emoji, tanpa em-dash). JANGAN pernah menegur atau menyuruh foto ulang karena kepala, kaki, atau sepatu tidak kelihatan.
+        - upgrade_tip: 1 saran gear praktis dalam Bahasa Indonesia untuk menaikkan skor Kalcer berdasarkan apa yang terlihat (maksimal 140 karakter, tanpa emoji, tanpa em-dash).
         """;
 
     private static readonly object ResponseSchema = new
@@ -86,22 +93,22 @@ public class GeminiVisionClient(
         properties = new
         {
             person_count = new { type = "INTEGER" },
-            is_full_body_visible = new { type = "BOOLEAN" },
+            is_outfit_visible = new { type = "BOOLEAN" },
             framing_feedback = new { type = "STRING" },
             shoe_type = new
             {
                 type = "STRING",
-                @enum = new[] { "high_stack_or_carbon", "running_shoes", "casual_sneakers", "sandals_or_other" }
+                @enum = new[] { "high_stack_or_carbon", "running_shoes", "casual_sneakers", "sandals_or_other", "not_visible" }
             },
             top_type = new
             {
                 type = "STRING",
-                @enum = new[] { "singlet", "technical_jersey", "cotton_tshirt", "casual_or_other" }
+                @enum = new[] { "singlet", "technical_jersey", "cotton_tshirt", "casual_or_other", "not_visible" }
             },
             bottom_type = new
             {
                 type = "STRING",
-                @enum = new[] { "split_shorts_or_half_tights", "running_shorts", "casual_shorts_or_pants" }
+                @enum = new[] { "split_shorts_or_half_tights", "running_shorts", "casual_shorts_or_pants", "not_visible" }
             },
             has_sport_sunglasses = new { type = "BOOLEAN" },
             has_running_cap_or_headband = new { type = "BOOLEAN" },
@@ -115,7 +122,7 @@ public class GeminiVisionClient(
         required = new[]
         {
             "person_count",
-            "is_full_body_visible",
+            "is_outfit_visible",
             "framing_feedback",
             "shoe_type",
             "top_type",
@@ -165,7 +172,7 @@ public class GeminiVisionClient(
                     role = "user",
                     parts = new object[]
                     {
-                        new { text = "Periksa foto pelari ini untuk framing dan outfit lari, lalu kembalikan JSON sesuai skema. Semua kalimat jawaban WAJIB dalam Bahasa Indonesia." },
+                        new { text = "Nilai langsung outfit dan gear lari apa saja yang terlihat di foto ini (tidak perlu kepala, tidak perlu full body, tidak perlu sepatu terlihat). Kembalikan JSON sesuai skema dan semua kalimat jawaban WAJIB dalam Bahasa Indonesia." },
                         new
                         {
                             inline_data = new
