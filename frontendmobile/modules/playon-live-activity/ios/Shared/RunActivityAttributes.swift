@@ -30,12 +30,51 @@ public struct RunActivityAttributes: ActivityAttributes {
       max(0, distanceMeters / 1000.0)
     }
 
+    /// Two-decimal numeric string for Hero & Compact Leading (e.g. "2.42")
+    public var distanceTwoDecimals: String {
+      String(format: "%.2f", distanceKm)
+    }
+
+    /// One-decimal numeric string for Minimal Dynamic Island (e.g. "2.4")
+    public var distanceOneDecimal: String {
+      String(format: "%.1f", distanceKm)
+    }
+
     public var distanceFormatted: String {
       String(format: "%.2f km", distanceKm)
     }
 
     public var distanceCompactShort: String {
       String(format: "%.1fk", distanceKm)
+    }
+
+    /// Strips "/km" suffix so the unit can be rendered separately in Archivo SemiBold 13pt
+    public var paceValueOnly: String {
+      let cleaned = paceFormatted
+        .replacingOccurrences(of: " /km", with: "")
+        .replacingOccurrences(of: "/km", with: "")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+      return cleaned.isEmpty ? "--:--" : cleaned
+    }
+
+    /// Filled slanted blocks out of 10 (each block = 100m within the current kilometer)
+    public var kmProgressSegments: Int {
+      let meters = max(0.0, distanceMeters)
+      if meters < 1.0 {
+        return 0
+      }
+      let remainder = meters.truncatingRemainder(dividingBy: 1000.0)
+      if meters >= 1000.0 && remainder < 1.0 {
+        return 10
+      }
+      return min(10, max(0, Int(floor(remainder / 100.0))))
+    }
+
+    public var isOverOneHour: Bool {
+      if isPaused {
+        return elapsedSecondsWhenPaused >= 3600
+      }
+      return Date().timeIntervalSince(timerStartDate) >= 3600
     }
 
     public var pausedDurationFormatted: String {
@@ -68,25 +107,30 @@ public struct RunActivityAttributes: ActivityAttributes {
     runMode.lowercased() == "ranked"
   }
 
-  public var modeBadgeLabel: String {
+  /// Header label in A Angka lomba Running state: "Classic run" or "Ranked · Hard"
+  public var runningHeaderLabel: String {
     guard isRanked else {
-      return "CLASSIC"
+      return "Classic run"
     }
     let tierRaw = (rankedTier ?? "beginner").lowercased()
-    let tierLabel: String
+    let tierName: String
     switch tierRaw {
     case "beginner":
-      tierLabel = "BEGINNER"
+      tierName = "Beginner"
     case "medium":
-      tierLabel = "MEDIUM"
+      tierName = "Medium"
     case "hard":
-      tierLabel = "HARD"
+      tierName = "Hard"
     case "pace_willi":
-      tierLabel = "PACE WILLI"
+      tierName = "Pace Willi"
     default:
-      tierLabel = tierRaw.uppercased()
+      tierName = tierRaw.capitalized
     }
-    return "RANKED · \(tierLabel)"
+    return "Ranked · \(tierName)"
+  }
+
+  public var modeBadgeLabel: String {
+    runningHeaderLabel.uppercased()
   }
 
   public func progressRatio(distanceMeters: Double) -> Double? {
