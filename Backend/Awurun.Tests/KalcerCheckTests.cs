@@ -10,7 +10,7 @@ public class FakeGeminiVisionClient : IGeminiVisionClient
 {
     public GeminiKalcerAnalysis NextResponse { get; set; } = new(
         PersonCount: 1,
-        IsFullBodyVisible: true,
+        IsOutfitVisible: true,
         FramingFeedback: string.Empty,
         ShoeType: "high_stack_or_carbon",
         TopType: "singlet",
@@ -94,28 +94,58 @@ public class KalcerCheckTests : IClassFixture<TestAppFactory>
     }
 
     [Fact]
-    public void ScoringService_Rejects_Zero_Multiple_And_NotFullBody()
+    public void ScoringService_Rejects_NoOutfit_And_Accepts_PartialBody_And_UsualPhotos()
     {
+        // Empty scenery / no person and no outfit visible -> rejected cleanly
         var noPerson = KalcerScoringService.Evaluate(
-            new GeminiKalcerAnalysis(0, false, "", "running_shoes", "singlet", "running_shorts", false, false, false, false, false, 5, "", ""),
+            new GeminiKalcerAnalysis(0, false, "", "not_visible", "not_visible", "not_visible", false, false, false, false, false, 5, "", ""),
             DateTime.UtcNow);
         Assert.False(noPerson.IsValid);
         Assert.Equal("no_person", noPerson.InvalidReason);
         Assert.Null(noPerson.Result);
 
-        var multi = KalcerScoringService.Evaluate(
-            new GeminiKalcerAnalysis(2, true, "", "running_shoes", "singlet", "running_shorts", false, false, false, false, false, 5, "", ""),
+        // Person present (e.g. extreme face close-up) with no outfit visible -> rejected cleanly
+        var noOutfit = KalcerScoringService.Evaluate(
+            new GeminiKalcerAnalysis(1, false, "Outfit belum terlihat jelas di foto.", "not_visible", "not_visible", "not_visible", false, false, false, false, false, 5, "", ""),
             DateTime.UtcNow);
-        Assert.False(multi.IsValid);
-        Assert.Equal("multiple_people", multi.InvalidReason);
-        Assert.Null(multi.Result);
+        Assert.False(noOutfit.IsValid);
+        Assert.Equal("no_outfit", noOutfit.InvalidReason);
+        Assert.Contains("Outfit", noOutfit.FramingFeedback!, StringComparison.OrdinalIgnoreCase);
 
-        var cropped = KalcerScoringService.Evaluate(
-            new GeminiKalcerAnalysis(1, false, "Step back so your shoes are visible.", "running_shoes", "singlet", "running_shorts", false, false, false, false, false, 5, "", ""),
+        // Body-only shot (shoes & bottom cropped out) wearing singlet + sport shades -> valid & kalcer!
+        var upperBodyKalcer = KalcerScoringService.Evaluate(
+            new GeminiKalcerAnalysis(1, true, "", "not_visible", "singlet", "not_visible", true, false, false, false, false, 8, "Singlet dan kacamata lari sudah kelihatan kalcer.", "Boleh tambah topi lari biar makin lengkap."),
             DateTime.UtcNow);
-        Assert.False(cropped.IsValid);
-        Assert.Equal("not_full_body", cropped.InvalidReason);
-        Assert.Contains("shoes", cropped.FramingFeedback!, StringComparison.OrdinalIgnoreCase);
+        Assert.True(upperBodyKalcer.IsValid);
+        Assert.NotNull(upperBodyKalcer.Result);
+        Assert.Equal("kalcer", upperBodyKalcer.Result!.Verdict);
+        Assert.True(upperBodyKalcer.Result.Score >= 70);
+
+        // Body-only casual cotton tee -> valid & still pure mlayu (no unfair partial-frame boost)
+        var upperBodyCasual = KalcerScoringService.Evaluate(
+            new GeminiKalcerAnalysis(1, true, "", "not_visible", "cotton_tshirt", "not_visible", false, false, false, false, false, 5, "Kaos katun santai, murni niat lari.", "Coba ganti ke singlet atau jersey lari."),
+            DateTime.UtcNow);
+        Assert.True(upperBodyCasual.IsValid);
+        Assert.NotNull(upperBodyCasual.Result);
+        Assert.Equal("not_kalcer", upperBodyCasual.Result!.Verdict);
+        Assert.Equal(5, upperBodyCasual.Result.Score);
+
+        // Body-only shot (no head, no shoes, no pants) wearing tech jersey + shades + cap -> valid & kalcer!
+        var upperBodyTechKalcer = KalcerScoringService.Evaluate(
+            new GeminiKalcerAnalysis(1, false, "", "not_visible", "technical_jersey", "not_visible", true, true, false, false, false, 8, "Jersey teknis, topi, dan kacamata lari sudah kalcer maksimal.", "Pertahankan gaya lari ini."),
+            DateTime.UtcNow);
+        Assert.True(upperBodyTechKalcer.IsValid);
+        Assert.NotNull(upperBodyTechKalcer.Result);
+        Assert.Equal("kalcer", upperBodyTechKalcer.Result!.Verdict);
+        Assert.True(upperBodyTechKalcer.Result.Score >= 70);
+
+        // Usual photo with crowd / background people -> accepted, focuses on main runner's outfit
+        var crowdPhoto = KalcerScoringService.Evaluate(
+            new GeminiKalcerAnalysis(3, true, "", "running_shoes", "technical_jersey", "running_shorts", false, true, false, false, true, 7, "Outfit CFD sudah rapi meski latar ramai.", "Tambah kacamata sport biar makin kalcer."),
+            DateTime.UtcNow);
+        Assert.True(crowdPhoto.IsValid);
+        Assert.NotNull(crowdPhoto.Result);
+        Assert.Equal("almost_kalcer", crowdPhoto.Result!.Verdict);
     }
 
     [Fact]
@@ -206,10 +236,10 @@ public class KalcerCheckTests : IClassFixture<TestAppFactory>
         Assert.Equal(98, validPayload.Data.Result.Score); // 25+18+18+15+8+6+8 = 98
         Assert.Equal(1, validPayload.Data.ChecksUsedOnActivity);
 
-        // 5. Invalid framing retry (2 people) must NOT overwrite existing valid result or increment check count
+        // 5. Invalid photo (no outfit visible) must NOT overwrite existing valid result or increment check count
         _factory.GeminiMock.NextResponse = new GeminiKalcerAnalysis(
-            2, true, "Two runners visible.",
-            "casual_sneakers", "cotton_tshirt", "casual_shorts_or_pants",
+            0, false, "Outfit lari belum terlihat di foto.",
+            "not_visible", "not_visible", "not_visible",
             false, false, false, false, false, 3, "", "");
 
         var invalidResp = await memberClient.PostAsync(
@@ -218,7 +248,7 @@ public class KalcerCheckTests : IClassFixture<TestAppFactory>
         Assert.Equal(HttpStatusCode.OK, invalidResp.StatusCode);
         var invalidPayload = await invalidResp.Content.ReadFromJsonAsync<ApiResponse<KalcerCheckResponse>>(TestAppFactory.JsonOptions);
         Assert.False(invalidPayload!.Data!.IsValid);
-        Assert.Equal("multiple_people", invalidPayload.Data.InvalidReason);
+        Assert.Equal("no_person", invalidPayload.Data.InvalidReason);
         Assert.Equal(1, invalidPayload.Data.ChecksUsedOnActivity);
 
         // Verify GET /api/v1/activities/{id} still has the valid 98% Kalcer result

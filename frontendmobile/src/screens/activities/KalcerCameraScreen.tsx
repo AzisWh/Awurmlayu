@@ -15,7 +15,6 @@ import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as Haptics from 'expo-haptics';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useKalcerCheckMutation } from '../../hooks/useActivities';
 import { useThemeStore } from '../../stores/useThemeStore';
@@ -120,83 +119,6 @@ async function compressPhotoForUpload(
   };
 }
 
-function SilhouetteGuideOverlay() {
-  return (
-    <View pointerEvents="none" style={styles.silhouetteContainer}>
-      <Svg width="100%" height="100%" viewBox="0 0 300 540" preserveAspectRatio="xMidYMid meet">
-        {/* Top HEAD alignment guide */}
-        <Line
-          x1="28"
-          y1="56"
-          x2="272"
-          y2="56"
-          stroke="rgba(244, 239, 228, 0.55)"
-          strokeWidth="1.5"
-          strokeDasharray="6 6"
-        />
-
-        {/* Bottom SHOES alignment guide */}
-        <Line
-          x1="28"
-          y1="484"
-          x2="272"
-          y2="484"
-          stroke="rgba(255, 90, 31, 0.85)"
-          strokeWidth="2"
-          strokeDasharray="6 6"
-        />
-
-        {/* Centered Full-Body Runner Silhouette */}
-        <Circle
-          cx="150"
-          cy="94"
-          r="28"
-          fill="none"
-          stroke="rgba(244, 239, 228, 0.82)"
-          strokeWidth="2.5"
-          strokeDasharray="7 6"
-        />
-        <Path
-          d="M 136 126
-             C 116 130, 96 144, 92 172
-             L 82 268
-             C 80 282, 92 292, 102 288
-             L 112 222
-             L 114 304
-             L 104 452
-             C 103 468, 92 478, 94 484
-             L 132 484
-             C 136 474, 134 458, 136 446
-             L 146 332
-             L 154 332
-             L 164 446
-             C 166 458, 164 474, 168 484
-             L 206 484
-             C 208 478, 197 468, 196 452
-             L 186 304
-             L 188 222
-             L 198 288
-             C 208 292, 220 282, 218 268
-             L 208 172
-             C 204 144, 184 130, 164 126 Z"
-          fill="rgba(244, 239, 228, 0.05)"
-          stroke="rgba(244, 239, 228, 0.82)"
-          strokeWidth="2.5"
-          strokeDasharray="8 6"
-          strokeLinejoin="round"
-        />
-      </Svg>
-
-      <View style={[styles.guideTag, styles.headTag]}>
-        <Text style={styles.guideTagText}>HEAD</Text>
-      </View>
-      <View style={[styles.guideTag, styles.shoesTag]}>
-        <Text style={[styles.guideTagText, { color: '#FF5A1F' }]}>SHOES</Text>
-      </View>
-    </View>
-  );
-}
-
 export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProps) {
   const { activity } = route.params;
   const colors = useThemeStore((s) => s.colors);
@@ -274,17 +196,15 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
         if (!response.is_valid || !response.result) {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
           const title =
-            response.invalid_reason === 'multiple_people'
-              ? 'Solo runners only'
-              : response.invalid_reason === 'no_person'
-                ? 'No runner spotted'
-                : 'Step back a little';
+            response.invalid_reason === 'no_person' || response.invalid_reason === 'no_outfit'
+              ? 'Outfit not visible'
+              : 'Try another photo';
 
           setRetryNotice({
             title,
             message:
               response.framing_feedback ||
-              "We couldn't see your full outfit from head to shoes. Step back into the outline and try again.",
+              "We couldn't spot your running outfit in that photo. Point the camera at your running top or outfit and try again.",
           });
           return;
         }
@@ -372,7 +292,7 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
         setRetryNotice({
           title: 'Gallery access needed',
           message:
-            'Please allow PlayOn to view your Photos in your phone Settings so you can pick a full-body run photo.',
+            'Please allow PlayOn to view your Photos in your phone Settings so you can pick an outfit photo.',
         });
         return;
       }
@@ -452,7 +372,7 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
             Camera access for Kalcer Check
           </Text>
           <Text style={[TYPE.body, { color: colors.inkMuted, textAlign: 'center', maxWidth: 300 }]}>
-            Allow camera access to snap a solo full-body fit check, or pick a photo you already took from your Gallery.
+            Allow camera access to snap your running outfit photo, or pick a photo you already took from your Gallery.
           </Text>
           <View style={{ width: '100%', gap: 10, marginTop: 8 }}>
             <Button
@@ -487,10 +407,7 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
         />
       )}
 
-      {/* Full-body SVG Silhouette Guide (visible while framing) */}
-      {!capturedUri ? <SilhouetteGuideOverlay /> : null}
-
-      {/* Top Controls & Helper Pill */}
+      {/* Top Controls */}
       <SafeAreaView edges={['top']} style={styles.topOverlay}>
         <View style={styles.topRow}>
           <Pressable
@@ -533,21 +450,13 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
             <View style={{ width: 44 }} />
           )}
         </View>
-
-        {!capturedUri ? (
-          <View style={styles.helperPill}>
-            <Text style={styles.helperPillText}>
-              Stand solo in the center · Head to shoes visible (1 person only)
-            </Text>
-          </View>
-        ) : null}
       </SafeAreaView>
 
-      {/* Large Solo Self-Timer Countdown */}
+      {/* Large Self-Timer Countdown */}
       {countdown !== null ? (
         <View style={styles.countdownOverlay}>
           <Text style={styles.countdownNumber}>{countdown}</Text>
-          <Text style={styles.countdownSub}>Step back into the outline</Text>
+          <Text style={styles.countdownSub}>Get ready for your shot</Text>
           <Pressable onPress={cancelCountdown} style={styles.cancelTimerBtn}>
             <Text style={[TYPE.captionStrong, { color: '#F4EFE4' }]}>Cancel</Text>
           </Pressable>
@@ -564,7 +473,7 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
             <ActivityIndicator size="small" color="#FF5A1F" />
             <Text style={[TYPE.headingCard, { color: '#F4EFE4' }]}>Scanning your fit...</Text>
             <Text style={[TYPE.bodySmall, { color: '#B3AC9D', textAlign: 'center' }]}>
-              Checking shoes, running kit, and accessories. Your photo is never saved on our server.
+              Checking your running outfit and gear. Your photo is never saved on our server.
             </Text>
           </View>
         </View>
@@ -606,7 +515,7 @@ export function KalcerCameraScreen({ route, navigation }: KalcerCameraScreenProp
           <Pressable
             onPress={() => void handlePickFromGallery()}
             accessibilityRole="button"
-            accessibilityLabel="Pick full-body photo from gallery"
+            accessibilityLabel="Pick outfit photo from gallery"
             style={styles.sideActionBtn}
           >
             <Ionicons name="images-outline" size={22} color="#F4EFE4" />
@@ -690,34 +599,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  silhouetteContainer: {
-    position: 'absolute',
-    top: 112,
-    bottom: 132,
-    left: 20,
-    right: 20,
-    justifyContent: 'center',
-  },
-  guideTag: {
-    position: 'absolute',
-    right: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.sm,
-    backgroundColor: 'rgba(12, 11, 10, 0.72)',
-  },
-  headTag: {
-    top: '8%',
-  },
-  shoesTag: {
-    bottom: '8%',
-  },
-  guideTagText: {
-    fontFamily: FONTS.bodySemiBold,
-    fontSize: 10,
-    letterSpacing: 1,
-    color: '#F4EFE4',
-  },
   topOverlay: {
     position: 'absolute',
     top: 0,
@@ -726,7 +607,6 @@ const styles = StyleSheet.create({
     zIndex: 20,
     paddingHorizontal: 16,
     paddingTop: 8,
-    gap: 10,
   },
   topRow: {
     flexDirection: 'row',
@@ -753,21 +633,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  helperPill: {
-    alignSelf: 'center',
-    backgroundColor: 'rgba(24, 23, 21, 0.80)',
-    borderWidth: 1,
-    borderColor: 'rgba(244, 239, 228, 0.18)',
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  helperPillText: {
-    fontFamily: FONTS.bodySemiBold,
-    fontSize: 12,
-    color: '#F4EFE4',
-    textAlign: 'center',
   },
   countdownOverlay: {
     position: 'absolute',

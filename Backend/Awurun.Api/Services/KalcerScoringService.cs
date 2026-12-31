@@ -13,82 +13,122 @@ public static class KalcerScoringService
 {
     public const int MaxScore = 100;
 
+    private const int FullCoreMaxPoints = 25 + 18 + 18; // shoes (25) + top (18) + bottom (18)
+    private const double PartialFrameWeight = 0.90;
+
     public static KalcerScoringOutcome Evaluate(GeminiKalcerAnalysis analysis, DateTime checkedAtUtc)
     {
-        // Step 1: Solo full-body validation gate
-        if (analysis.PersonCount <= 0)
-        {
-            return new KalcerScoringOutcome(
-                IsValid: false,
-                InvalidReason: "no_person",
-                FramingFeedback: "Pelari belum terlihat di foto. Coba berdiri di tengah garis panduan lalu foto ulang.",
-                Result: null);
-        }
+        var shoeType = NormalizeToken(analysis.ShoeType);
+        var topType = NormalizeToken(analysis.TopType);
+        var bottomType = NormalizeToken(analysis.BottomType);
 
-        if (analysis.PersonCount > 1)
-        {
-            return new KalcerScoringOutcome(
-                IsValid: false,
-                InvalidReason: "multiple_people",
-                FramingFeedback: "Terdeteksi lebih dari 1 orang di foto. Kalcer Check khusus untuk 1 pelari saja, coba foto solo di tengah.",
-                Result: null);
-        }
+        var hasAnyClothingSlot =
+            (shoeType != string.Empty && shoeType != "not_visible")
+            || (topType != string.Empty && topType != "not_visible")
+            || (bottomType != string.Empty && bottomType != "not_visible");
 
-        if (!analysis.IsFullBodyVisible)
+        var hasAnyAccessory =
+            analysis.HasSportSunglasses
+            || analysis.HasRunningCapOrHeadband
+            || analysis.HasHydrationVestOrBelt
+            || analysis.HasSportsWatch
+            || analysis.HasCrewRunningSocks;
+
+        // Step 1: Rate whatever outfit/gear is scanned.
+        // Only reject when literally no outfit or gear is visible in the photo.
+        if (!analysis.IsOutfitVisible && !hasAnyClothingSlot && !hasAnyAccessory)
         {
             var customHint = SanitizeCopy(analysis.FramingFeedback);
-            var feedback = string.IsNullOrWhiteSpace(customHint)
-                ? "Outfit dari kepala sampai sepatu belum terlihat penuh. Coba mundur sedikit supaya seluruh badan masuk garis panduan."
+            if (analysis.PersonCount <= 0)
+            {
+                var noPersonFeedback = string.IsNullOrWhiteSpace(customHint)
+                    ? "Outfit lari belum terlihat di foto. Coba arahkan kamera ke baju atau outfit lari kamu lalu foto ulang."
+                    : customHint;
+
+                return new KalcerScoringOutcome(
+                    IsValid: false,
+                    InvalidReason: "no_person",
+                    FramingFeedback: noPersonFeedback,
+                    Result: null);
+            }
+
+            var noOutfitFeedback = string.IsNullOrWhiteSpace(customHint)
+                ? "Outfit belum terlihat jelas di foto. Coba arahkan kamera ke bagian badan atau outfit lari kamu lalu foto ulang."
                 : customHint;
 
             return new KalcerScoringOutcome(
                 IsValid: false,
-                InvalidReason: "not_full_body",
-                FramingFeedback: feedback,
+                InvalidReason: "no_outfit",
+                FramingFeedback: noOutfitFeedback,
                 Result: null);
         }
 
         // Step 2: Deterministic C# scoring (capped at 100)
+        // Tracks visible core clothing slots so body-only or body-to-shoes shots are scored fairly.
         var breakdown = new List<KalcerBreakdownItemDto>();
-        var total = 0;
+        var coreEarned = 0;
+        var corePossible = 0;
 
-        var shoeType = NormalizeToken(analysis.ShoeType);
-        switch (shoeType)
+        if (shoeType != "not_visible")
         {
-            case "high_stack_or_carbon":
-                breakdown.Add(new KalcerBreakdownItemDto("high_stack_shoes", "High-Stack Shoes", 25));
-                total += 25;
-                break;
-            case "running_shoes":
-                breakdown.Add(new KalcerBreakdownItemDto("running_shoes", "Running Shoes", 15));
-                total += 15;
-                break;
+            corePossible += 25;
+            switch (shoeType)
+            {
+                case "high_stack_or_carbon":
+                    breakdown.Add(new KalcerBreakdownItemDto("high_stack_shoes", "High-Stack Shoes", 25));
+                    coreEarned += 25;
+                    break;
+                case "running_shoes":
+                    breakdown.Add(new KalcerBreakdownItemDto("running_shoes", "Running Shoes", 15));
+                    coreEarned += 15;
+                    break;
+            }
         }
 
-        var topType = NormalizeToken(analysis.TopType);
-        switch (topType)
+        if (topType != "not_visible")
         {
-            case "singlet":
-                breakdown.Add(new KalcerBreakdownItemDto("singlet", "Running Singlet", 18));
-                total += 18;
-                break;
-            case "technical_jersey":
-                breakdown.Add(new KalcerBreakdownItemDto("tech_jersey", "Tech Jersey", 12));
-                total += 12;
-                break;
+            corePossible += 18;
+            switch (topType)
+            {
+                case "singlet":
+                    breakdown.Add(new KalcerBreakdownItemDto("singlet", "Running Singlet", 18));
+                    coreEarned += 18;
+                    break;
+                case "technical_jersey":
+                    breakdown.Add(new KalcerBreakdownItemDto("tech_jersey", "Tech Jersey", 12));
+                    coreEarned += 12;
+                    break;
+            }
         }
 
-        var bottomType = NormalizeToken(analysis.BottomType);
-        switch (bottomType)
+        if (bottomType != "not_visible")
         {
-            case "split_shorts_or_half_tights":
-                breakdown.Add(new KalcerBreakdownItemDto("half_tights", "Half-Tights / Split Shorts", 18));
-                total += 18;
-                break;
-            case "running_shorts":
-                breakdown.Add(new KalcerBreakdownItemDto("running_shorts", "Running Shorts", 12));
-                total += 12;
-                break;
+            corePossible += 18;
+            switch (bottomType)
+            {
+                case "split_shorts_or_half_tights":
+                    breakdown.Add(new KalcerBreakdownItemDto("half_tights", "Half-Tights / Split Shorts", 18));
+                    coreEarned += 18;
+                    break;
+                case "running_shorts":
+                    breakdown.Add(new KalcerBreakdownItemDto("running_shorts", "Running Shorts", 12));
+                    coreEarned += 12;
+                    break;
+            }
+        }
+
+        var total = coreEarned;
+
+        // Fair scaling for partial-body photos (e.g. upper body only or body-to-knees without shoes):
+        // only scales when the visible clothing itself is actual running gear (casual clothes earn 0).
+        if (corePossible > 0 && corePossible < FullCoreMaxPoints && coreEarned > 0)
+        {
+            var missingCoreMax = FullCoreMaxPoints - corePossible;
+            var coreRatio = (double)coreEarned / corePossible;
+            var partialFrameAdjustment = (int)Math.Round(
+                missingCoreMax * coreRatio * PartialFrameWeight,
+                MidpointRounding.AwayFromZero);
+            total += partialFrameAdjustment;
         }
 
         if (analysis.HasSportSunglasses)
@@ -139,7 +179,7 @@ public static class KalcerScoringService
         {
             roast = verdict switch
             {
-                "kalcer" => "Outfit race-day lengkap dari kepala sampai sepatu, siap jadi sorotan di Car Free Day.",
+                "kalcer" => "Outfit lari sudah niat dan rapi banget, siap jadi sorotan di Car Free Day.",
                 "almost_kalcer" => "Setelan lari sudah rapi dan niat, tinggal tambah satu aksesori biar makin kalcer.",
                 _ => "Nol gaya kalcer, seratus persen niat mlayu di aspal."
             };

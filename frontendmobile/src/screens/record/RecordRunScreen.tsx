@@ -683,7 +683,7 @@ export function RecordRunScreen({ navigation }: Props) {
                         Kalcer or No?
                       </Text>
                       <Text style={[styles.kalcerPromptBody, { color: colors.inkMuted }]}>
-                        Take a solo full-body fit check and let AI rate your runner drip.
+                        Snap a photo of your running outfit and let AI rate how kalcer it is.
                       </Text>
                     </View>
                   </View>
